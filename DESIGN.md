@@ -1,0 +1,147 @@
+# Design: Azim & Co. admin
+
+The admin is a stock register for a family shop, kept on a desk computer and a phone. It should
+read like a well-kept ledger: black ink on white paper, ruled lines, figures that line up, and
+nothing that asks for attention unless something needs it. Every later screen follows this file.
+If a screen needs something this file does not cover, add it here first.
+
+Owner's rules, which override any skill or habit: very professional; black, white and greys;
+**colour only for warnings and errors**; shadcn/ui (neutral); dense but calm; works at 375 px.
+
+## Tokens (`src/app/globals.css`)
+
+Light theme only. Never add a dark theme or a theme switcher (and so never `next-themes`, which
+also stores in localStorage). Use the semantic classes, never raw hex or Tailwind palette colours
+(`text-red-600`, `bg-amber-50`) in components.
+
+| Role | Class | Use |
+|---|---|---|
+| Page | `bg-background` (white) | content area, cards, dialogs |
+| Second layer | `bg-sidebar`, `bg-muted` | sidebar, table header row, quiet blocks |
+| Text | `text-foreground` | body, figures, headings |
+| Secondary text | `text-muted-foreground` | descriptions, meta, column headers, empty messages (6:1 on white) |
+| Lines | `border` (`--border`) | table rules, card edges, separators |
+| Control edges | `border-input` | inputs and selects: darker than `--border` so fields are visible (about 3:1) |
+| Primary action | `bg-primary` (near black) | one per screen or dialog |
+| Error | `text-destructive`, `bg-destructive-surface`, `border-destructive/25` | failures, invalid fields, destructive confirm |
+| Warning | `text-warning`, `bg-warning-surface`, `border-warning-border` | low stock, rate limit, unsaved changes |
+| Charts | `--chart-1` … `--chart-5` | five greys, darkest first; series also differ by pattern or label |
+
+There is no success green and no accent colour. Success is a short toast in neutral, or simply the
+new state on screen. Colour is always paired with an icon or words, never alone.
+
+Radius: `--radius` 8 px. Controls and table frames `rounded-lg`, small things `rounded-md`. No pills
+except badges. Shadows only on things that float (menus, dialogs, sheets); none on cards.
+
+## Type
+
+One family: **Geist** (`font-sans`), with **Geist Mono** (`font-mono`) only for SKUs, ids and codes.
+`tabular-nums` is on for the whole body, so figures align in every column.
+
+| Use | Classes |
+|---|---|
+| Screen title (h1, via PageHeader) | `text-xl font-semibold tracking-tight` |
+| Section heading (h2) | `text-base font-semibold` |
+| Body, table cells, inputs (desktop) | `text-sm` (inputs are 16 px on phones, so iOS does not zoom) |
+| Labels, buttons | `text-sm font-medium` |
+| Column headers, meta, captions | `text-xs text-muted-foreground` (header) or `text-sm text-muted-foreground` |
+
+Sentence case everywhere. No uppercase labels, no letter-spaced eyebrows, no italics for emphasis,
+no weight above 600.
+
+## Spacing and layout
+
+4 px grid, Tailwind steps only (no `mt-[13px]`).
+
+- Sidebar 240 px (`bg-sidebar`), groups Overview, Stock, Catalogue, Website. Rows 32 px desktop,
+  40 px on phones. On phones the sidebar is a sheet opened from the top bar.
+- Top bar 48 px desktop, 56 px phone, white with a hairline under it, holding the sidebar toggle.
+- Content column: `max-w-[1400px]`, padding 16 px phone, 24 px desktop.
+- PageHeader, then 20 px, then the screen's toolbar (filters) and its table or form.
+- Controls are 32 px tall on desktop and 40 px on phones (`h-10 md:h-8`, already in Button/Input).
+  Keep at least 8 px between tap targets.
+
+## Navigation
+
+`src/components/layout/nav.ts` lists every screen. A route must exist before it is added there.
+The active item gets the darker grey fill and dark icon; the rest are muted. Log out sits apart in
+the sidebar footer, under the account email. Never navigate away to handle an expired session:
+ReauthDialog opens over the page.
+
+## Tables (`DataTable`)
+
+Every list uses `DataTable` from `@/components/data-table/data-table`:
+
+- frame `rounded-lg border`, header row `bg-muted/60` with `text-xs` muted headers, rows 44 px
+  with hairline rules, `hover:bg-muted/50`;
+- numbers and quantities `align: "right"`; SKUs in `font-mono text-xs`;
+- on phones hide secondary columns with `hideBelow`; keep the columns that name the row and its
+  main figure. The table scrolls sideways inside its frame if it still does not fit;
+- pagination footer "21–40 of 134" with previous and next; 20 rows per page unless the screen has a
+  reason;
+- row actions: a small `outline` or `ghost` button, or a `…` dropdown when there are more than two.
+
+States, all required:
+
+| State | Look |
+|---|---|
+| Loading | five skeleton rows in the real columns; `aria-busy` |
+| Refetching (page change) | rows stay, dimmed to 60% |
+| Empty | one centred muted sentence: what is missing and how to add it ("No colours yet. Add one with New colour.") |
+| Error | red band with the message from `errorMessage` and "Try again" |
+
+## Forms
+
+- React Hook Form + Zod, built from shadcn `Field`, `FieldLabel`, `FieldError`, `FieldDescription`
+  (this shadcn version has no `form` component). Every field has a visible label; placeholders only
+  show an example format.
+- Give every field a default value. On a failed save call `applyFieldErrors(form, error)`: it
+  puts each `fields[path]` message under its field and returns the message for the whole form
+  (`fields[""]`, unknown fields, or the general message). Show that in `FormAlert` above the
+  buttons.
+- Validate on submit, then on change for fields already marked invalid.
+- Buttons at the end, right aligned on desktop, full width on phones: secondary (`outline`) then
+  primary. The primary button shows a spinner and is disabled while saving, so a double click
+  saves once.
+- Money is typed in rupees and stored in paise (task A3's helpers). Show it as `₹1,250.00`
+  (`en-IN`).
+- Long forms warn before leaving with unsaved changes (A3).
+
+## Dialogs
+
+- `Dialog` for a short task that must keep the page behind it (stock change, reauth). Title is
+  the task ("Add stock"), not "Confirm".
+- `ConfirmButton` (AlertDialog) for anything destructive or irreversible. Title is a question naming
+  the thing ("Delete the colour Black?"), description says what happens. The confirm button is
+  solid red and named for the action ("Delete"); a refusal (`IN_USE` and friends) is shown inside
+  the dialog in the server's words.
+- Prefer inline editing or a page over a dialog when the task has more than a handful of fields.
+
+## Feedback
+
+- Toasts (`sonner`, bottom right) for completed actions: short past tense, no exclamation marks
+  ("Colour saved"). Errors that need action stay on the page, not in a toast.
+- Loading uses skeletons in the shape of the content, never a spinner in the middle of a screen.
+  Spinners only inside the button that is working.
+- Stock state, when shown: words first ("Low · 2 left", "Sold out", "In stock", "Not tracked").
+  Low uses the warning colours, sold out the error colours, the others stay grey.
+
+## Copy
+
+Plain Indian English for a shop owner, British spelling (colour, catalogue). Short and specific:
+buttons are verbs naming the action ("Save product", "Add stock"), headings are nouns. Errors say
+what happened and what to do ("Cannot reach the server. Check the connection and try again.").
+No exclamation marks, no "Oops", no "Successfully", no jargon (session, token, 401, mutation). No
+invented figures, prices or claims anywhere, including placeholders and empty states.
+
+## Motion
+
+Only state changes: colour on hover (`transition-colors`), dialogs and sheets fading in (shadcn
+defaults), table dimming while refetching. Nothing loops, bounces or animates on page load.
+`prefers-reduced-motion` turns transitions off.
+
+## Avoid
+
+Gradients, glass or blur, coloured shadows or glows, cards inside cards, rows of identical stat
+cards with icons, eyebrow labels over headings, emoji, colour as the only signal, localStorage or
+sessionStorage (the sidebar remembers its state in the `sidebar_state` cookie).
