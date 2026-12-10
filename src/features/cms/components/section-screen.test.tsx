@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeStore } from "@/store";
 import { sessionStarted } from "@/store/auth-slice";
 import { api, server } from "@/test/server";
+import { cmsApi } from "../api";
 import { EditSection, NewSection } from "./section-screen";
 
 const router = { push: vi.fn(), replace: vi.fn(), bfcacheId: "1" };
@@ -23,7 +24,7 @@ function mount(ui: React.ReactElement) {
     </Provider>
   );
   const view = render(tree("visible"));
-  return { show: (mode: "visible" | "hidden") => view.rerender(tree(mode)) };
+  return { store, show: (mode: "visible" | "hidden") => view.rerender(tree(mode)) };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -47,6 +48,29 @@ describe("section screens kept alive", () => {
     expect(screen.getByLabelText("Heading")).toHaveValue("Saved and typed");
     await waitFor(() => expect(reads).toBe(2));
     expect(screen.getByLabelText("Heading")).toHaveValue("Saved and typed");
+  });
+
+  it("does not go back to an older copy when the cache is dropped", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let heading = "Saved";
+    let hang = false;
+    server.use(
+      http.get(api("/admin/sections"), async () => {
+        if (hang) await new Promise(() => {});
+        return HttpResponse.json([{ ...section, content: { heading, text: "" } }]);
+      }),
+    );
+    const screenOf = mount(<EditSection id="s1" />);
+    expect(await screen.findByLabelText("Heading")).toHaveValue("Saved");
+    heading = "Newer";
+    act(() => void screenOf.store.dispatch(cmsApi.util.invalidateTags(["Section"])));
+    await waitFor(() => expect(screen.getByLabelText("Heading")).toHaveValue("Newer"));
+    screenOf.show("hidden");
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    hang = true;
+    screenOf.show("visible");
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByLabelText("Heading")).toHaveValue("Newer");
   });
 
   it("does not move the admin when a new section's save ends after they left", async () => {

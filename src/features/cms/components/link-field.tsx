@@ -31,7 +31,7 @@ function Destination({ value, onChange, error, inputRef }: DestinationProps) {
   const id = useId();
   const [chosen, setChosen] = useState<LinkKind | null>(null);
   const parsed = parseHref(value);
-  // The choice made here holds while the link is unfinished or free; otherwise the link says what it is.
+  // The choice made here (or by typing) holds while the link is unfinished or free; otherwise the link says what it is.
   const kind = chosen && (chosen === "other" || value === "" || parsed.kind === chosen) ? chosen : parsed.kind;
   const part = parsed.kind === kind ? parsed.value : "";
   const categories = useGetCategoriesQuery(undefined, { skip: kind !== "category" });
@@ -123,7 +123,11 @@ function Destination({ value, onChange, error, inputRef }: DestinationProps) {
             autoCapitalize="none"
             spellCheck={false}
             aria-invalid={invalid}
-            onChange={(event) => onChange(buildHref(kind, event.target.value))}
+            onChange={(event) => {
+              // Pinned, or an address that passes "/products" or "/about" on the way would swap this input away.
+              setChosen(kind);
+              onChange(buildHref(kind, event.target.value));
+            }}
           />
           {kind === "other" && (
             <FieldDescription>Starts with / (a place on this website), https://, tel: or mailto:</FieldDescription>

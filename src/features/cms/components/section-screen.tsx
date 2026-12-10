@@ -109,7 +109,8 @@ function EditSectionForm({ id }: { id: Id }) {
   // Once the form has been shown it stays, whatever the query does next: a cache dropped while the
   // screen was hidden must not unmount the draft.
   const [shown, setShown] = useState<HomeSection | null>(null);
-  if (fresh && found && shown === null) setShown(found);
+  // Kept at the latest copy, so falling back to it never puts an older one into a clean form.
+  if (found && found !== shown && (shown !== null || fresh)) setShown(found);
   const section = found ?? shown;
 
   if (!shown || !section) {

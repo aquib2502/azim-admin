@@ -1,4 +1,8 @@
 import Markdown from "react-markdown";
+import { STORE_URL } from "@/lib/store-url";
+
+/** "/returns" is a place on the website, not in this panel. "//host" is already another site. */
+const onStore = (href: string | undefined) => (href && /^\/(?!\/)/.test(href) ? `${STORE_URL}${href}` : href);
 
 /**
  * Markdown as the website will read it. react-markdown builds React elements: HTML typed in the text
@@ -11,7 +15,7 @@ export function MarkdownPreview({ children }: { children: string }) {
         components={{
           // Apart from the panel, so following a link cannot lose what is being typed.
           a: ({ href, title, children: words }) => (
-            <a href={href} title={title} target="_blank" rel="noopener noreferrer">
+            <a href={onStore(href)} title={title} target="_blank" rel="noopener noreferrer">
               {words}
             </a>
           ),

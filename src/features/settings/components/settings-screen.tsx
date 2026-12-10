@@ -28,7 +28,8 @@ function ShopDetails() {
   const fresh = query.data !== undefined && (query.fulfilledTimeStamp ?? 0) >= opened;
   // Once shown the form stays: a cache dropped while the screen was hidden must not unmount the draft.
   const [shown, setShown] = useState<Settings | null>(null);
-  if (fresh && shown === null) setShown(query.data ?? null);
+  // Kept at the latest copy, so falling back to it never puts an older one into a clean form.
+  if (query.data && query.data !== shown && (shown !== null || fresh)) setShown(query.data);
   const settings = query.data ?? shown;
 
   if (shown && settings) return <ShopForm settings={settings} />;

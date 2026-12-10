@@ -82,6 +82,24 @@ describe("SectionEditor", () => {
     );
   });
 
+  // Each of these passes through, or lands on, an address that has a ready-made choice.
+  it.each([
+    ["a saved custom link", "#categories", "Link", "/products/some-slug", "/products/some-slug"],
+    ["a link that starts like a page", "#categories", "Link", "/about-us", "/about-us"],
+    ["a saved search", "/products?q=namaz", "Search for", "dua", "/products?q=dua"],
+  ])("keeps the input while %s is retyped", async (_name, saved, label, typed, href) => {
+    const onSave = vi.fn(async (value) => value);
+    const content = { sectionHeading: "More", heading: "Books", text: "", button: { label: "Go", href: saved }, mediaIds: [] };
+    const { user } = renderWithStore(<SectionEditor value={{ type: "collection_banner", content }} onSave={onSave} />);
+    const input = screen.getByLabelText(label);
+    await user.clear(input);
+    await user.type(input, typed);
+    expect(input).toBeInTheDocument();
+    expect(input).toHaveValue(typed);
+    await user.click(screen.getByRole("button", { name: "Save section" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ button: { label: "Go", href } }), []));
+  });
+
   it("keeps typing when the saved copy changes elsewhere, and says so", async () => {
     const value = (heading: string) => ({ type: "recommend_teaser" as const, content: { heading, text: "" } });
     const onSave = vi.fn(async (content) => content);

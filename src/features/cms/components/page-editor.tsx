@@ -189,7 +189,8 @@ function PageScreen({ slug }: { slug: PageSlug }) {
   const found = query.data?.find((page) => page.slug === slug);
   // Once shown the form stays: a cache dropped while the screen was hidden must not unmount the draft.
   const [shown, setShown] = useState<Page | null>(null);
-  if (fresh && found && shown === null) setShown(found);
+  // Kept at the latest copy, so falling back to it never puts an older one into a clean form.
+  if (found && found !== shown && (shown !== null || fresh)) setShown(found);
   const page = found ?? shown;
 
   return (

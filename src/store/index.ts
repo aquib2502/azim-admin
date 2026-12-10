@@ -18,6 +18,8 @@ export function makeStore(preloadedState?: Partial<RootState>) {
     reducer: rootReducer,
     preloadedState,
     middleware: (getDefault) => getDefault().concat(baseApi.middleware),
+    // Off in production: the password requests' actions carry the typed passwords.
+    devTools: process.env.NODE_ENV !== "production",
   });
 }
 
