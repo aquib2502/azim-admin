@@ -5,23 +5,29 @@ import { useRef, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
 import { Button } from "@/components/ui/button";
-import type { Media } from "@/lib/types";
+import type { Id, Media } from "@/lib/types";
 import { useUploadMediaMutation } from "../api";
 import { ACCEPTED_IMAGE_TYPES, checkImageFile, uploadErrorMessage } from "../upload";
 
 type Failure = { name: string; message: string };
 
-/** Uploads files one after another, keeping the reason for each one that did not make it. */
+/**
+ * Uploads files one after another, keeping the reason for each one that did not make it. Call it
+ * from something that stays mounted: its progress and failures go with it.
+ */
 export function useImageUpload(onUploaded?: (media: Media) => void) {
   const [send] = useUploadMediaMutation();
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
   const [failures, setFailures] = useState<Failure[]>([]);
+  /** Ids stored by the latest batch. */
+  const [uploaded, setUploaded] = useState<Id[]>([]);
   const busy = useRef(false);
 
   const upload = async (files: File[]) => {
     if (busy.current || files.length === 0) return;
     busy.current = true;
     setFailures([]);
+    setUploaded([]);
     let done = 0;
     for (const [index, file] of files.entries()) {
       setProgress({ current: index + 1, total: files.length });
@@ -30,6 +36,7 @@ export function useImageUpload(onUploaded?: (media: Media) => void) {
         try {
           // Sent on its own line: inside `onUploaded?.(…)` it would be skipped when there is no callback.
           const media = await send(file).unwrap();
+          setUploaded((ids) => [...ids, media.id]);
           onUploaded?.(media);
           done += 1;
         } catch (error) {
@@ -43,7 +50,7 @@ export function useImageUpload(onUploaded?: (media: Media) => void) {
     if (done > 0) toast(done === 1 ? "Image uploaded" : `${done} images uploaded`);
   };
 
-  return { upload, progress, failures, dismiss: () => setFailures([]) };
+  return { upload, progress, failures, uploaded, dismiss: () => setFailures([]) };
 }
 
 export type ImageUpload = ReturnType<typeof useImageUpload>;

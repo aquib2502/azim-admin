@@ -16,7 +16,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useGetMediaQuery } from "@/features/media/api";
 import { MediaGrid } from "@/features/media/components/media-grid";
 import { MediaImage } from "@/features/media/components/media-image";
-import { UploadButton, UploadFailures, useImageUpload } from "@/features/media/components/upload";
+import {
+  UploadButton,
+  UploadFailures,
+  useImageUpload,
+  type ImageUpload,
+} from "@/features/media/components/upload";
 import { IMAGE_RULES } from "@/features/media/upload";
 import { useResetOnHide } from "@/hooks/use-reset-on-hide";
 import type { Id } from "@/lib/types";
@@ -41,6 +46,22 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
   const { data, isFetching } = useGetMediaQuery(undefined, { skip: value.length === 0 });
   useResetOnHide(() => setOpen(false));
   const noun = multiple ? "images" : "image";
+
+  const limit = multiple ? (max ?? Infinity) : 1;
+  /** An uploaded image is chosen if there is room; with a single image it takes the other's place. */
+  const withUpload = (ids: Id[], id: Id) => {
+    if (!multiple) return [id];
+    return ids.length < limit && !ids.includes(id) ? [...ids, id] : ids;
+  };
+  // Here rather than in the dialog, so closing it does not lose a running upload or its failures.
+  const [draft, setDraft] = useState(value);
+  const upload = useImageUpload((media) => setDraft((ids) => withUpload(ids, media.id)));
+
+  const changeOpen = (next: boolean) => {
+    // Opens on `value`, plus what a batch that is still running has stored so far.
+    if (next) setDraft(upload.progress ? upload.uploaded.reduce(withUpload, value) : value);
+    setOpen(next);
+  };
 
   return (
     <div className="flex flex-col items-start gap-3">
@@ -78,7 +99,7 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
         </ul>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogTrigger asChild>
           <Button type="button" variant="outline">
             <ImagePlusIcon aria-hidden />
@@ -86,11 +107,12 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
           </Button>
         </DialogTrigger>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl">
-          {/* Mounted afresh on every opening, so it always starts from `value`. */}
           <PickerBody
             multiple={multiple}
             max={max}
-            value={value}
+            draft={draft}
+            setDraft={setDraft}
+            upload={upload}
             onCancel={() => setOpen(false)}
             onDone={(next) => {
               onChange(next);
@@ -106,31 +128,25 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
 type PickerBodyProps = {
   multiple: boolean;
   max: number | undefined;
-  value: Id[];
+  draft: Id[];
+  setDraft: (ids: Id[]) => void;
+  upload: ImageUpload;
   onCancel: () => void;
   onDone: (value: Id[]) => void;
 };
 
-function PickerBody({ multiple, max, value, onCancel, onDone }: PickerBodyProps) {
+function PickerBody({ multiple, max, draft, setDraft, upload, onCancel, onDone }: PickerBodyProps) {
   const { data } = useGetMediaQuery();
-  const [draft, setDraft] = useState(value);
   const limit = multiple ? (max ?? Infinity) : 1;
-  const upload = useImageUpload((media) =>
-    setDraft((ids) => {
-      if (!multiple) return [media.id];
-      return ids.length < limit ? [...ids, media.id] : ids;
-    }),
-  );
   // An id whose image has since been deleted does not count, and is not handed back.
   const chosen = data ? draft.filter((id) => data.some((media) => media.id === id)) : draft;
   const full = multiple && chosen.length >= limit;
 
-  const toggle = (id: Id) =>
-    setDraft(() => {
-      if (chosen.includes(id)) return chosen.filter((other) => other !== id);
-      if (!multiple) return [id];
-      return chosen.length < limit ? [...chosen, id] : chosen;
-    });
+  const toggle = (id: Id) => {
+    if (chosen.includes(id)) return setDraft(chosen.filter((other) => other !== id));
+    if (!multiple) return setDraft([id]);
+    if (chosen.length < limit) setDraft([...chosen, id]);
+  };
 
   return (
     <>

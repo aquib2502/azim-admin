@@ -15,6 +15,39 @@ function serveLibrary() {
   return items;
 }
 
+const jpeg = (name: string) => new File(["x"], name, { type: "image/jpeg" });
+
+/**
+ * Uploads answered one at a time, when the test says so: `answer()` stores the next file as
+ * "Upload n", `answer("why")` refuses it.
+ */
+function heldUploads(items: Media[]) {
+  const waiting: ((refusal?: string) => void)[] = [];
+  let sent = 0;
+  server.use(
+    http.post(api("/admin/media"), async () => {
+      const number = ++sent;
+      const refusal = await new Promise<string | undefined>((resolve) => waiting.push(resolve));
+      if (refusal) {
+        return HttpResponse.json(
+          { error: { code: "VALIDATION", message: "Invalid input", fields: { file: refusal } } },
+          { status: 400 },
+        );
+      }
+      const added = image(`new${number}`, `Upload ${number}`);
+      items.unshift(added);
+      return HttpResponse.json(added, { status: 201 });
+    }),
+  );
+  return {
+    sent: () => sent,
+    async answer(refusal?: string) {
+      await waitFor(() => expect(waiting).not.toHaveLength(0));
+      waiting.shift()!(refusal);
+    },
+  };
+}
+
 function Harness(props: { multiple?: boolean; max?: number; initial?: Id[] }) {
   const [value, setValue] = useState<Id[]>(props.initial ?? []);
   return (
@@ -150,6 +183,61 @@ describe("MediaPicker", () => {
     await waitFor(() => expect(release).toBeDefined());
     release!();
     await waitFor(() => expect(screen.getByRole("button", { name: "Use selected" })).toBeEnabled());
+  });
+
+  it("keeps an upload's progress and choices when closed and opened again", async () => {
+    const uploads = heldUploads(serveLibrary());
+    const { user, container } = renderWithStore(<Harness multiple />);
+    await user.click(screen.getByRole("button", { name: "Choose images" }));
+    await findTile("White cap");
+    await user.upload(screen.getByLabelText("Image files"), [jpeg("one.jpg"), jpeg("two.jpg")]);
+    await uploads.answer();
+    await screen.findByRole("button", { name: "Uploading 2 of 2" });
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Choose images" }));
+
+    // The same batch is still running: no second one can start, and it cannot be confirmed yet.
+    expect(screen.getByRole("button", { name: "Uploading 2 of 2" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Use selected" })).toBeDisabled();
+    expect(await findTile("Upload 1")).toHaveAttribute("aria-pressed", "true");
+
+    await uploads.answer();
+    await waitFor(() => expect(tile("Upload 2")).toHaveAttribute("aria-pressed", "true"));
+    await user.click(screen.getByRole("button", { name: "Use selected" }));
+    expect(output(container)).toBe("new1,new2");
+    expect(uploads.sent()).toBe(2);
+  });
+
+  it("reports every failure of a mixed batch, even those that happened while closed", async () => {
+    const uploads = heldUploads(serveLibrary());
+    const { user, container } = renderWithStore(<Harness multiple />, { applyAccept: false });
+    await user.click(screen.getByRole("button", { name: "Choose images" }));
+    await findTile("White cap");
+    await user.upload(screen.getByLabelText("Image files"), [
+      jpeg("good.jpg"),
+      jpeg("broken.jpg"),
+      new File(["x"], "IMG_2.HEIC", { type: "image/heic" }),
+      jpeg("also-good.jpg"),
+    ]);
+    await uploads.answer();
+    await screen.findByRole("button", { name: "Uploading 2 of 4" });
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await uploads.answer("Not a readable JPEG, PNG or WebP image");
+    await uploads.answer();
+    await user.click(screen.getByRole("button", { name: "Choose images" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use selected" })).toBeEnabled());
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("2 files were not uploaded");
+    expect(alert).toHaveTextContent("broken.jpg: Not a readable JPEG, PNG or WebP image");
+    expect(alert).toHaveTextContent("IMG_2.HEIC: iPhone HEIC photos cannot be used.");
+    // Both good files are in the library; Cancel changed nothing outside.
+    expect(await findTile("Upload 1")).toBeInTheDocument();
+    expect(tile("Upload 3")).toBeInTheDocument();
+    expect(output(container)).toBe("");
   });
 
   it("chooses what was just uploaded", async () => {

@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useResetOnHide } from "@/hooks/use-reset-on-hide";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,11 @@ export function ConfirmButton({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Leaving the screen (Back, say) must not leave the question, or an old refusal, waiting there.
+  useResetOnHide(() => {
+    setOpen(false);
+    setFailure(null);
+  });
 
   const confirm = async () => {
     if (pending) return;
@@ -69,7 +75,8 @@ export function ConfirmButton({
       onOpenChange={(next) => {
         if (pending) return;
         setOpen(next);
-        if (!next) setFailure(null);
+        // On opening too: a refusal can arrive after the dialog was closed from outside.
+        setFailure(null);
       }}
     >
       <AlertDialogTrigger asChild>
