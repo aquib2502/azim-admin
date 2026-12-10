@@ -72,6 +72,10 @@ const FIELD_LABELS: Record<string, string> = {
   lowStockThreshold: "low stock at",
 };
 
+/** The same decision reported twice (two merges in a row) is listed once. */
+const noteKey = (note: MergeConflict) =>
+  JSON.stringify([note.kind, "field" in note ? note.field : null, "row" in note ? note.row.key : null, "mine" in note ? note.mine : null, "theirs" in note ? note.theirs : null]);
+
 /** One line for the admin about something a merge decided. */
 export function describeConflict(note: MergeConflict, categories: Category[], colours: Colour[]): string {
   const colourName = (id: unknown) => colours.find((colour) => colour.id === id)?.name;
@@ -185,7 +189,12 @@ export function ProductForm({ product }: { product?: Product }) {
     form.reset(toValues(latest));
     form.reset(merged.values, { keepDefaultValues: true });
     setBase(latest);
-    setMergeNotes(merged.conflicts);
+    // Added to, never replaced: a later quiet merge must not hide what an earlier one reported.
+    // Only a save or a discard clears the list.
+    setMergeNotes((notes) => {
+      const seen = new Set(notes.map(noteKey));
+      return [...notes, ...merged.conflicts.filter((note) => !seen.has(noteKey(note)))];
+    });
   };
 
   /**

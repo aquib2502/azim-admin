@@ -411,11 +411,23 @@ export function rebaseValues(
     keptOrder,
     base.variants.filter((row) => mineKeys.has(row.key)).map((row) => row.key),
   );
-  const order = reordered
-    ? [...mine.variants.map((row) => row.key), ...latest.variants.map((row) => row.key)]
-    : [...latest.variants.map((row) => row.key), ...mine.variants.map((row) => row.key)];
+  let order: string[];
+  if (reordered) {
+    order = [...new Set([...mine.variants.map((row) => row.key), ...latest.variants.map((row) => row.key)])];
+  } else {
+    // Their order for the saved rows; each row added here goes straight after the row it follows here.
+    order = latest.variants.map((row) => row.key);
+    mine.variants.forEach((row, index) => {
+      if (baseRows.has(row.key)) return;
+      const previous = mine.variants
+        .slice(0, index)
+        .reverse()
+        .find((other) => order.includes(other.key));
+      order.splice(previous ? order.indexOf(previous.key) + 1 : 0, 0, row.key);
+    });
+  }
   const variants: VariantRow[] = [];
-  for (const key of new Set(order)) {
+  for (const key of order) {
     const row = merged.get(key);
     if (row) variants.push(row);
   }

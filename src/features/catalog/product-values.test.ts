@@ -290,7 +290,7 @@ describe("rebaseValues", () => {
       variants: [{ ...m, active: false, sku: "AZ-BBBBBB" }, { ...l, stockOnHand: 9 }, added],
     };
     const { values, conflicts } = rebaseValues(base, mine, latest);
-    expect(values.variants.map((item) => item.key)).toEqual([m.key, l.key, "elsewhere", "new"]);
+    expect(values.variants.map((item) => item.key)).toEqual([m.key, l.key, "new", "elsewhere"]);
     expect(values.variants[0]).toMatchObject({ price: "95", active: false, sku: "AZ-BBBBBB" });
     expect(values.variants[1]).toMatchObject({ stockOnHand: 9 });
     expect(conflicts).toEqual([]);
@@ -310,6 +310,17 @@ describe("rebaseValues", () => {
     const theirs: ProductValues = { ...base, variants: [l, m] };
     expect(rebaseValues(base, edited, theirs).values.variants.map((item) => item.key)).toEqual([l.key, m.key]);
     expect(rebaseValues(base, reordered, base).values.variants.map((item) => item.key)).toEqual([l.key, m.key]);
+  });
+
+  it("keeps a row added here next to the row it was added beside", () => {
+    const added = row({ key: "new", size: "50" });
+    const atTop: ProductValues = { ...base, variants: [added, m, l] };
+    const stockOnly: ProductValues = { ...base, variants: [m, { ...l, stockOnHand: 9 }] };
+    expect(rebaseValues(base, atTop, stockOnly).values.variants.map((item) => item.key)).toEqual(["new", m.key, l.key]);
+
+    const afterM: ProductValues = { ...base, variants: [m, added, l] };
+    const theirOrder: ProductValues = { ...base, variants: [l, m] };
+    expect(rebaseValues(base, afterM, theirOrder).values.variants.map((item) => item.key)).toEqual([l.key, m.key, "new"]);
   });
 
   it("reports an edited row deleted elsewhere, and a removed row changed elsewhere", () => {

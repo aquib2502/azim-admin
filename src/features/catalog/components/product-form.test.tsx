@@ -6,6 +6,7 @@ import { LeaveGuardProvider } from "@/components/layout/leave-guard";
 import type { Category, Colour, Product, ProductInput, ProductUpdate, Variant } from "@/lib/types";
 import { renderWithStore } from "@/test/render";
 import { api, server } from "@/test/server";
+import { productApi } from "../product-api";
 import { ProductEditor } from "./product-editor";
 import { ProductForm } from "./product-form";
 
@@ -418,6 +419,41 @@ describe("ProductForm", { timeout: 20_000 }, () => {
 
     expect(await screen.findByText("Title: yours “Mine”, theirs “Theirs”. Yours is kept.")).toBeInTheDocument();
     expect(screen.getByText("52 · White, price: yours ₹1550, theirs ₹1600. Yours is kept.")).toBeInTheDocument();
+  });
+
+  it("keeps the list of conflicts through a later quiet re-read", async () => {
+    let current = product({ version: 1 });
+    let reads = 0;
+    server.use(
+      http.get(api("/admin/products/p1"), () => {
+        reads += 1;
+        const copy = current;
+        current = { ...current, version: 2, title: "Theirs" };
+        return HttpResponse.json(copy);
+      }),
+      http.patch(api("/admin/products/p1"), () =>
+        HttpResponse.json({ error: { code: "CONFLICT", message: "This product was changed since you opened it" } }, { status: 409 }),
+      ),
+    );
+    const { user, store } = renderForm(<ProductEditor id="p1" />);
+    const title = await screen.findByLabelText("Title");
+    await user.clear(title);
+    await user.type(title, "Mine");
+    await user.click(screen.getByRole("button", { name: "Save product" }));
+    await user.click(await screen.findByRole("button", { name: "Bring in the newer copy" }));
+    const note = "Title: yours “Mine”, theirs “Theirs”. Yours is kept.";
+    expect(await screen.findByText(note)).toBeInTheDocument();
+
+    // Only the stock changes; the form takes it quietly.
+    current = { ...current, variants: [variant({ stockOnHand: 7 })] };
+    const before = reads;
+    act(() => {
+      store.dispatch(productApi.util.invalidateTags([{ type: "Product", id: "p1" }]));
+    });
+    await waitFor(() => expect(reads).toBe(before + 1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByLabelText("Title")).toHaveValue("Mine");
   });
 
   it("does not quietly take a newer copy after counting starts if the product also changed elsewhere", async () => {
