@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { LoginForm } from "@/features/auth/login-form";
 import { useLogout } from "@/features/auth/use-logout";
+import { reloadPage } from "@/lib/navigation";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useAppDispatch, useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store";
+import { sessionStarted } from "@/store/auth-slice";
 import { retryUnauthorizedQueries } from "@/store/retry-unauthorized";
 import { reauthCompleted } from "@/store/ui-slice";
 
@@ -19,12 +22,22 @@ import { reauthCompleted } from "@/store/ui-slice";
  * Opens over the current screen when the session ends mid-work (any 401 while logged in).
  * Nothing navigates and nothing unmounts, so a half-filled form keeps its values: log in here,
  * then press Save again. Failed loads are repeated on their own after logging in.
+ *
+ * If the session now belongs to a different admin (a different email typed here, or another tab
+ * logged in as someone else), the page reloads instead: what is on screen and in the cache was the
+ * earlier admin's, and nothing may be saved under the new one's name.
  */
 export function ReauthDialog() {
   const dispatch = useAppDispatch();
+  const store = useAppStore();
   const open = useAppSelector((state) => state.ui.reauthRequired);
   const email = useAppSelector((state) => state.auth.user?.email);
   const { logout, isLoggingOut } = useLogout();
+  const accountChanged = useAppSelector((state) => state.auth.accountChanged);
+
+  useEffect(() => {
+    if (accountChanged) reloadPage();
+  }, [accountChanged]);
 
   return (
     <Dialog open={open}>
@@ -42,7 +55,11 @@ export function ReauthDialog() {
         </DialogHeader>
         <LoginForm
           defaultEmail={email ?? ""}
-          onSuccess={() => {
+          onSuccess={(session) => {
+            // Already stored by the login request; stored again so the check below never races it.
+            dispatch(sessionStarted(session));
+            // A different admin: stay covered until the reload above takes over.
+            if (store.getState().auth.accountChanged) return;
             dispatch(reauthCompleted());
             dispatch(retryUnauthorizedQueries());
           }}

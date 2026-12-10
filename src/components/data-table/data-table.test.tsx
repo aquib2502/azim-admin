@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { ConfirmButton } from "@/components/layout/confirm-button";
 import { DataTable, type Column } from "./data-table";
 
 type Row = { id: string; title: string; stock: number };
@@ -79,5 +80,91 @@ describe("DataTable", () => {
 
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
+  });
+
+  it("goes back to the last page when the only row on a later page is deleted", () => {
+    const onPageChange = vi.fn();
+    render(
+      <DataTable {...base} data={[]} total={20} page={2} onPageChange={onPageChange} isLoading={false} error={undefined} />,
+    );
+
+    expect(onPageChange).toHaveBeenCalledWith(1);
+    expect(screen.queryByText("No products yet")).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Pagination" });
+    expect(within(nav).getByRole("button", { name: "Previous page" })).toBeEnabled();
+  });
+
+  it("offers the way back from an empty later page even when nothing is left", () => {
+    const onPageChange = vi.fn();
+    render(
+      <DataTable {...base} data={[]} total={0} page={3} onPageChange={onPageChange} isLoading={false} error={undefined} />,
+    );
+
+    expect(onPageChange).toHaveBeenCalledWith(1);
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toBeInTheDocument();
+  });
+
+  it("does not change page while the empty page is still loading", () => {
+    const onPageChange = vi.fn();
+    render(<DataTable {...base} data={[]} total={20} page={2} onPageChange={onPageChange} isLoading={false} isFetching error={undefined} />);
+
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
+
+  it("opens a row only from the row itself, not from the controls inside it", async () => {
+    const onRowClick = vi.fn();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    const withControls: Column<Row>[] = [
+      ...columns,
+      {
+        key: "actions",
+        header: "Actions",
+        cell: (row) => (
+          <>
+            <button type="button" onClick={onEdit}>
+              Edit <span>{row.title}</span>
+            </button>
+            <a href="#stock">Stock</a>
+            <label>
+              Shown <input type="checkbox" />
+            </label>
+            <button type="button" role="switch" aria-checked="false">
+              Live
+            </button>
+            <ConfirmButton title={`Delete ${row.title}?`} description="This cannot be undone." onConfirm={onDelete}>
+              Delete
+            </ConfirmButton>
+          </>
+        ),
+      },
+    ];
+    render(
+      <DataTable
+        {...base}
+        columns={withControls}
+        data={[{ id: "a", title: "Cap", stock: 1 }]}
+        total={1}
+        isLoading={false}
+        error={undefined}
+        onRowClick={onRowClick}
+      />,
+    );
+
+    await userEvent.click(screen.getByText("Cap", { selector: "span" }));
+    await userEvent.click(screen.getByRole("link", { name: "Stock" }));
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByText("Shown"));
+    await userEvent.click(screen.getByRole("switch", { name: "Live" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByText("This cannot be undone."));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(onEdit).toHaveBeenCalledOnce();
+    expect(onRowClick).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("cell", { name: "Cap" }));
+    expect(onRowClick).toHaveBeenCalledOnce();
+    expect(onRowClick).toHaveBeenCalledWith({ id: "a", title: "Cap", stock: 1 });
   });
 });

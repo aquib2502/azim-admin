@@ -16,5 +16,9 @@ export function safeNext(value: string | null | undefined): string {
     return "/";
   }
   if (url.origin !== BASE || url.pathname === "/login") return "/";
-  return `${url.pathname}${url.search}${url.hash}`;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  // Dot segments can collapse into a protocol-relative path ("/..//evil.example" -> "//evil.example"),
+  // so the result is checked too, not only the input.
+  if (path.startsWith("//") || path.startsWith("/\\")) return "/";
+  return path;
 }

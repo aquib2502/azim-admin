@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeftIcon, ChevronRightIcon, RotateCwIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -52,6 +52,20 @@ function cellClass<T>(column: Column<T>) {
 
 const SKELETON_ROWS = 5;
 
+/** Controls that do their own thing inside a clickable row. */
+const ROW_CONTROLS = "button, a, input, select, textarea, label, [role=switch], [role=checkbox], [role=menuitem]";
+
+/**
+ * A click that should open the row: on the row itself, not on a control inside it, and not
+ * from a portal (a ConfirmButton dialog), whose events bubble through React to the row.
+ */
+function isRowClick(event: MouseEvent<HTMLElement>) {
+  const target = event.target;
+  if (!(target instanceof Element) || !event.currentTarget.contains(target)) return false;
+  const control = target.closest(ROW_CONTROLS);
+  return control === null || !event.currentTarget.contains(control);
+}
+
 /**
  * Every list in the panel: loading rows, empty message, error with retry, and pagination.
  * Pass the RTK Query result straight in: `data={result.data?.items} total={result.data?.total ?? 0}
@@ -76,8 +90,16 @@ export function DataTable<T>({
   const hasRows = data !== undefined && data.length > 0;
   const showError = Boolean(error) && !isLoading;
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const first = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const last = Math.min(total, page * pageSize);
+  const first = hasRows ? (page - 1) * pageSize + 1 : 0;
+  const last = hasRows ? Math.min(total, page * pageSize) : 0;
+  // A later page left empty (its last row deleted, or a stale ?page=): keep the way back visible
+  // and move to the last page that still has rows.
+  const pastTheEnd = !hasRows && data !== undefined && page > 1;
+  const settled = !isLoading && !isFetching && !error;
+
+  useEffect(() => {
+    if (pastTheEnd && settled && page > pages) onPageChange(pages);
+  }, [pastTheEnd, settled, page, pages, onPageChange]);
 
   const errorBlock = showError ? (
     <div
@@ -127,7 +149,9 @@ export function DataTable<T>({
                 {showError ? (
                   errorBlock
                 ) : (
-                  <div className="px-4 py-10 text-center text-sm text-muted-foreground">{emptyMessage}</div>
+                  <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+                    {pastTheEnd ? "Nothing on this page." : emptyMessage}
+                  </div>
                 )}
               </TableCell>
             </TableRow>
@@ -138,7 +162,7 @@ export function DataTable<T>({
             data.map((row) => (
               <TableRow
                 key={getRowId(row)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onClick={onRowClick ? (event) => isRowClick(event) && onRowClick(row) : undefined}
                 className={cn(onRowClick && "cursor-pointer")}
               >
                 {columns.map((column) => (
@@ -151,14 +175,12 @@ export function DataTable<T>({
         </TableBody>
       </Table>
 
-      {hasRows && (
+      {!isLoading && data !== undefined && (total > 0 || page > 1) && (
         <nav
           aria-label="Pagination"
           className="flex items-center justify-between gap-3 border-t px-4 py-2 text-sm text-muted-foreground"
         >
-          <span>
-            {first}–{last} of {total}
-          </span>
+          <span>{hasRows ? `${first}–${last} of ${total}` : `0 of ${total}`}</span>
           <div className="flex items-center gap-1">
             <span className="mr-2 hidden sm:inline">
               Page {page} of {pages}

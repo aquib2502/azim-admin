@@ -20,6 +20,11 @@ describe("safeNext", () => {
     "/login?next=/x",
     "/%2F%2Fevil.example",
     "/\t/evil.example",
+    // Dot segments collapse to a protocol-relative path after normalising.
+    "/..//evil.example",
+    "/.//evil.example/x",
+    "/%2e%2e//evil.example",
+    "/a/..//evil.example",
   ])("sends %j to the dashboard", (value) => {
     expect(safeNext(value)).toBe("/");
   });

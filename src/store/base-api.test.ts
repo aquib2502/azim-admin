@@ -116,4 +116,25 @@ describe("baseApi", () => {
     expect(tokens).toEqual(["token-1", "fresh"]);
     expect(store.getState().auth.csrfToken).toBe("fresh");
   });
+
+  it("does not repeat a write when the session now belongs to someone else", async () => {
+    let writes = 0;
+    server.use(
+      http.post(api("/admin/things"), () => {
+        writes += 1;
+        return HttpResponse.json({ error: { code: "CSRF", message: "Missing or invalid CSRF token" } }, { status: 403 });
+      }),
+      // Another tab logged in as a different admin: the cookie now names them.
+      http.get(api("/admin/auth/me"), () =>
+        HttpResponse.json({ user: { id: "u2", email: "helper@example.com" }, csrfToken: "theirs" }),
+      ),
+    );
+    const store = signedIn();
+
+    const result = await store.dispatch(testApi.endpoints.saveThing.initiate({ name: "Cap" }));
+
+    expect(writes).toBe(1);
+    expect(result.error).toMatchObject({ status: 403 });
+    expect(store.getState().auth.accountChanged).toBe(true);
+  });
 });

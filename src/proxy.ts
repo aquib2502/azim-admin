@@ -18,5 +18,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Every page except /login; never the API, media, Next's own files or files with an extension.
-  matcher: ["/((?!login|api/|media/|_next/|.*\.[\w]+$).*)"],
+  // Backslashes are doubled because this is a JS string: the regex itself must see \. and \w
+  // (a single backslash would be dropped, so ".*.[w]+$" would skip every path ending in "w").
+  // The login exclusion is anchored so /login-help is still guarded. Covered by proxy.test.ts.
+  matcher: ["/((?!login$|login/|api/|media/|_next/|.*\\.[\\w]+$).*)"],
 };

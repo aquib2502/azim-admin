@@ -39,6 +39,9 @@ export function LoginForm({ defaultEmail = "", onSuccess }: LoginFormProps) {
     setFormError(null);
     const result = await login(values);
     if ("data" in result && result.data) {
+      // Nothing typed here outlives the login: Next may keep this screen alive after it is left.
+      form.reset({ email: defaultEmail, password: "" });
+      setShowPassword(false);
       onSuccess(result.data);
       return;
     }

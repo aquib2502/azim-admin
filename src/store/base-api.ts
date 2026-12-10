@@ -36,7 +36,9 @@ const toArgs = (args: string | FetchArgs): FetchArgs => (typeof args === "string
  * Every request goes through here:
  * - paths are relative to /api/v1 (`"/admin/products"`), which Next rewrites to the API;
  * - the session's CSRF token is sent as `x-csrf-token`;
- * - a write refused with 403 CSRF fetches a fresh token from /auth/me and is repeated once;
+ * - a write refused with 403 CSRF fetches a fresh token from /auth/me and is repeated once, but
+ *   only if the session still belongs to the same admin (otherwise the write would be recorded,
+ *   in the stock ledger for one, under someone who never made it);
  * - a 401 while someone is logged in opens ReauthDialog over the current page. Nothing navigates,
  *   so whatever was typed stays where it is. A 401 from the login form itself is a wrong password.
  */
@@ -54,8 +56,11 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
   if (result.error?.status === 403 && errorCode(result.error) === "CSRF" && method !== "GET") {
     const me = await rawBaseQuery({ url: apiUrl(ME_URL) }, api, extraOptions);
     if (me.data) {
-      api.dispatch(sessionStarted(me.data as Session));
-      result = await send();
+      const session = me.data as Session;
+      const sameAdmin = (api.getState() as State).auth.user?.id === session.user.id;
+      // A different admin sets `accountChanged`, and the page reloads (see ReauthDialog).
+      api.dispatch(sessionStarted(session));
+      if (sameAdmin) result = await send();
     } else if (me.error) {
       result = me;
     }
