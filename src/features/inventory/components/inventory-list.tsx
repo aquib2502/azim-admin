@@ -10,7 +10,8 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
 import { DataTable, type Column } from "@/components/data-table/data-table";
 import { FormAlert } from "@/components/forms/form-alert";
 import { PageHeader } from "@/components/layout/page-header";
@@ -33,11 +34,11 @@ import { useSettled } from "@/hooks/use-settled";
 import { errorMessage } from "@/lib/errors";
 import type { InventoryRow, StockState } from "@/lib/types";
 import { INVENTORY_PAGE_SIZE, useGetInventoryQuery, useUpdateVariantMutation } from "../api";
+import { inventoryHref, readInventoryFilters, type InventoryFilters } from "../inventory-filters";
 import { rowName, type StockMode } from "../stock-values";
 import { StockDialog } from "./stock-dialog";
 import { ThresholdDialog } from "./threshold-dialog";
 
-type Shown = "all" | "true" | "false";
 /** The open dialog. `key` tells one opening from the next. */
 type Task = { key: number; row: InventoryRow } & ({ kind: "stock"; mode: StockMode } | { kind: "threshold" });
 
@@ -65,14 +66,27 @@ function Level({ row }: { row: InventoryRow }) {
   );
 }
 
+/** Filtering replaces the address, so Back leaves the screen rather than undoing a filter. */
+const writeFilters = (filters: InventoryFilters) => window.history.replaceState(null, "", inventoryHref(filters));
+
+/** The search and filters live in the address, so a link can open the list already filtered. */
 export function InventoryList() {
   const id = useId();
   const isMobile = useIsMobile();
-  const [search, setSearch] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [state, setState] = useState<StockState | "">("");
-  const [shown, setShown] = useState<Shown>("all");
-  const q = useSettled(search.trim());
+  const address = readInventoryFilters(useSearchParams());
+  const { q, categoryId, state, shown } = address;
+  const filter = (changes: Partial<InventoryFilters>) => writeFilters({ ...address, ...changes });
+
+  // What is in the box, and the search in the address it was last brought into line with.
+  const [box, setBox] = useState({ q, text: q });
+  if (box.q !== q) setBox({ q, text: box.text.trim() === q ? box.text : q });
+  const typed = box.text.trim();
+  const settled = useSettled(typed);
+  useEffect(() => {
+    // Only what has been typed and has stopped changing goes to the address.
+    if (settled === typed && typed !== q && box.q === q) writeFilters({ q: typed, categoryId, state, shown });
+  }, [settled, typed, box.q, q, categoryId, state, shown]);
+
   // A new search or filter starts from its first page.
   const filters = JSON.stringify([q, categoryId, state, shown]);
   const [paging, setPaging] = useState({ filters, page: 1 });
@@ -269,8 +283,8 @@ export function InventoryList() {
             <Input
               id={`${id}-q`}
               type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              value={box.text}
+              onChange={(event) => setBox({ q, text: event.target.value })}
               placeholder="Title or SKU"
               className="pl-8"
               autoComplete="off"
@@ -285,7 +299,7 @@ export function InventoryList() {
               id={`${id}-category`}
               className="col-span-2 sm:col-span-1"
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              onChange={(event) => filter({ categoryId: event.target.value })}
             >
               <option value="">All categories</option>
               {categories.data?.map((category) => (
@@ -297,7 +311,11 @@ export function InventoryList() {
             <label className="sr-only" htmlFor={`${id}-state`}>
               Stock level
             </label>
-            <NativeSelect id={`${id}-state`} value={state} onChange={(event) => setState(event.target.value as StockState | "")}>
+            <NativeSelect
+              id={`${id}-state`}
+              value={state}
+              onChange={(event) => filter({ state: event.target.value as StockState | "" })}
+            >
               <option value="">Any stock level</option>
               <option value="in_stock">In stock</option>
               <option value="low">Low stock</option>
@@ -307,7 +325,11 @@ export function InventoryList() {
             <label className="sr-only" htmlFor={`${id}-shown`}>
               Variant in the shop
             </label>
-            <NativeSelect id={`${id}-shown`} value={shown} onChange={(event) => setShown(event.target.value as Shown)}>
+            <NativeSelect
+              id={`${id}-shown`}
+              value={shown}
+              onChange={(event) => filter({ shown: event.target.value as InventoryFilters["shown"] })}
+            >
               <option value="all">On or off</option>
               <option value="true">Switched on</option>
               <option value="false">Switched off</option>

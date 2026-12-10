@@ -1,0 +1,12 @@
+# Secrets, local notes and anything built on this machine never go into the image.
+**/.env*
+**/.superpowers
+**/node_modules
+**/.next
+**/.git
+**/*.log
+**/*.tsbuildinfo
+**/coverage
+.playwright-mcp
+Dockerfile
+.dockerignore

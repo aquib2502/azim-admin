@@ -1,12 +1,18 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { Activity, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InventoryRow, Product } from "@/lib/types";
 import { renderWithStore } from "@/test/render";
 import { api, server } from "@/test/server";
 import { attar, thobe } from "../test-rows";
 import { InventoryList } from "./inventory-list";
+
+vi.mock("next/navigation", async () => ({
+  useSearchParams: (await import("@/test/search-params")).useSearchParams,
+}));
+
+beforeEach(() => window.history.replaceState(null, "", "/inventory"));
 
 const untracked: InventoryRow = {
   ...thobe,
@@ -163,5 +169,70 @@ describe("InventoryList", () => {
       expect(screen.getByRole("button", { name: "Add stock to Thobe, M / White", hidden: true })).toBeEnabled(),
     );
     expect(screen.getByRole("dialog")).toHaveTextContent("Attar");
+  });
+});
+
+function manyRows() {
+  const queries: string[] = [];
+  server.use(
+    http.get(api("/admin/categories"), () => HttpResponse.json([])),
+    http.get(api("/admin/inventory"), ({ request }) => {
+      queries.push(new URL(request.url).search);
+      return HttpResponse.json({ items: [thobe], page: 1, pageSize: 20, total: 60 });
+    }),
+  );
+  return queries;
+}
+
+describe("InventoryList filters in the address", () => {
+  it("opens already filtered as the address asks, with one request", async () => {
+    window.history.replaceState(null, "", "/inventory?state=low&active=true&q=AZ-1");
+    const queries = manyRows();
+    renderWithStore(<InventoryList />);
+    await screen.findByRole("link", { name: "Thobe" });
+
+    expect(screen.getByLabelText("Stock level")).toHaveValue("low");
+    expect(screen.getByLabelText("Variant in the shop")).toHaveValue("true");
+    expect(screen.getByLabelText("Search by title or SKU")).toHaveValue("AZ-1");
+    expect(queries).toEqual(["?page=1&pageSize=20&q=AZ-1&state=low&active=true"]);
+  });
+
+  it("keeps the address in step with the filters, without new history entries", async () => {
+    const queries = manyRows();
+    const { user } = renderWithStore(<InventoryList />);
+    await screen.findByRole("link", { name: "Thobe" });
+    const entries = window.history.length;
+
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(queries.at(-1)).toContain("page=2"));
+    await user.selectOptions(screen.getByLabelText("Stock level"), "Sold out");
+    expect(window.location.search).toBe("?state=sold_out");
+    await waitFor(() => expect(queries.at(-1)).toBe("?page=1&pageSize=20&state=sold_out"));
+
+    const box = screen.getByLabelText("Search by title or SKU");
+    await user.type(box, "white ");
+    await waitFor(() => expect(window.location.search).toBe("?q=white&state=sold_out"));
+    // The space typed before the next word stays.
+    expect(box).toHaveValue("white ");
+    await user.type(box, "cap");
+    await waitFor(() => expect(window.location.search).toBe("?q=white+cap&state=sold_out"));
+    expect(window.history.length).toBe(entries);
+  });
+
+  it("follows the address when it changes under the screen", async () => {
+    window.history.replaceState(null, "", "/inventory?q=Att");
+    const queries = manyRows();
+    const { user } = renderWithStore(<InventoryList />);
+    await screen.findByRole("link", { name: "Thobe" });
+    const box = screen.getByLabelText("Search by title or SKU");
+
+    act(() => window.history.replaceState(null, "", "/inventory?state=low"));
+    expect(box).toHaveValue("");
+    await waitFor(() => expect(queries.at(-1)).toBe("?page=1&pageSize=20&state=low"));
+    // The old search does not write itself back.
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(window.location.search).toBe("?state=low");
+    await user.type(box, "x");
+    await waitFor(() => expect(window.location.search).toBe("?q=x&state=low"));
   });
 });

@@ -8,6 +8,9 @@ import type { NextConfig } from "next";
 const apiUrl = (process.env.API_URL ?? "http://127.0.0.1:4000").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  // For the Docker image: .next/standalone holds the server and only the files it needs. Not set
+  // otherwise, because `next start` (npm start) does not serve a standalone build.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

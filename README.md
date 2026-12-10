@@ -1,26 +1,60 @@
 # Azim & Co. admin
 
-The admin panel and CMS for Azim & Co.: products, stock, ledger and website content.
-Next.js 16 (App Router), React 19, Tailwind 4, shadcn/ui, Redux Toolkit + RTK Query.
+The admin panel and CMS for Azim & Co.: stock dashboard and analytics, inventory, ledger, products
+and website content. Next.js 16 (App Router), React 19, Tailwind 4, shadcn/ui, Redux Toolkit + RTK
+Query.
 
 Design rules for every screen: [DESIGN.md](DESIGN.md). Product context: [PRODUCT.md](PRODUCT.md).
 
-## Develop
+## Run it for development
 
-Needs Node 22.13 or later and the Azim API (`azim-backend`).
+Needs Node 22.13 or later and the Azim API (`azim-backend`), which also creates admin accounts.
 
 ```sh
 npm install
-npm run dev            # http://localhost:3001, API at API_URL (default http://127.0.0.1:4000)
+npm run dev            # http://localhost:3001, API at http://127.0.0.1:4000
 ```
 
-`/api/*` and `/media/*` are rewritten to `API_URL`, so the browser only talks to this app and the
-session cookie stays first-party. Rewrites are read when `next dev` or `next build` starts.
-
-"View store" opens `NEXT_PUBLIC_STORE_URL` (default http://localhost:3000). It is built into the app,
-so set it when `next build` runs.
+Production without Docker: `npm run build`, then `npm start`.
 
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
+
+## Environment variables
+
+| Name | Default | Docker default | Meaning |
+|---|---|---|---|
+| `API_URL` | `http://127.0.0.1:4000` | `http://api:4000` | Where this app reaches the API. `/api/*` and `/media/*` are rewritten to it |
+| `NEXT_PUBLIC_STORE_URL` | `http://localhost:3000` | same | Where "View store" goes: the website as your browser reaches it |
+
+**Both are read when the app is built** (`next build`, or when `next dev` starts), not when it runs.
+Next writes the rewrites into the build, and `NEXT_PUBLIC_` values into the browser's JavaScript.
+To change one, build again.
+
+The browser only ever talks to this app, so the session cookie stays first-party and the API needs no
+CORS. In production the API marks that cookie `Secure`: serve the admin over HTTPS (browsers also
+accept it on `localhost` and `127.0.0.1`).
+
+## Docker
+
+```sh
+docker build -t azim-admin \
+  --build-arg API_URL=http://api:4000 \
+  --build-arg NEXT_PUBLIC_STORE_URL=https://www.example.com .
+```
+
+With the API started by `azim-backend`'s Compose file, join its network so that `api` resolves:
+
+```sh
+docker run -d --name azim-admin --restart unless-stopped \
+  --network azim-backend_default -p 127.0.0.1:3001:3001 azim-admin
+```
+
+For an API running on the host instead, build with `--build-arg API_URL=http://host.docker.internal:4000`
+(on Linux also run with `--add-host host.docker.internal:host-gateway`).
+
+The image runs the standalone server as the unprivileged `node` user on port 3001. Its health check
+asks for `/login`, so it reports on this app, not on the API. It keeps no data: nothing to mount or
+back up. Put a reverse proxy with HTTPS in front of it before opening it to the internet.
 
 ## Clicking through it safely
 

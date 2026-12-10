@@ -122,3 +122,9 @@
     }
   }
 }
+
+/* "Removed" beside solid "added": told apart by pattern, as in the analytics chart. */
+@utility hatched {
+  background-image: repeating-linear-gradient(45deg, var(--chart-1) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--chart-1);
+}

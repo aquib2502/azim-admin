@@ -175,6 +175,23 @@ A ledger row cannot be erased, so every change to stock (`StockDialog`) works th
 On phones the inventory is one block per variant (figure top right, buttons under the name), not
 a table with columns.
 
+## Dashboard and analytics
+
+Stock only: there are no sales or revenue figures anywhere.
+
+- Figures sit together in one ruled block divided by hairlines, never as separate icon cards. The
+  stock value is the one large figure; units without a price are always stated beside it, and "No
+  prices yet" replaces a ₹0 that would mislead.
+- Every block says what it covers: stock figures are for tracked items, product and variant counts
+  are for everything on sale.
+- While nothing is tracked, the dashboard shows the way to start instead of zeros.
+- Fixed top-ten lists are plain ruled lists with a link along the foot to the full, filtered screen.
+- Charts are grey. "Added" is solid and rises from the line; "removed" is hatched (`hatched`) and
+  hangs below it. Always a legend or a direct label, one axis, no animation, and the same figures as
+  a table. Beyond 31 days the bars are weeks.
+- Filtering a list may be kept in its address (`replaceState`), as inventory does, so other screens
+  can link to it.
+
 ## Feedback
 
 - Toasts (`sonner`, bottom right, raised 80 px (104 px on phones) so they never cover a form's sticky
