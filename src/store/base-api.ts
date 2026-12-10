@@ -30,6 +30,18 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
+/** Returned instead of sending a write once the session belongs to another admin. */
+const ACCOUNT_CHANGED: FetchBaseQueryError = {
+  status: "CUSTOM_ERROR",
+  error: "ACCOUNT_CHANGED",
+  data: {
+    error: {
+      code: "CSRF",
+      message: "You are now logged in as someone else, so this was not saved. The page will reload.",
+    },
+  },
+};
+
 const toArgs = (args: string | FetchArgs): FetchArgs => (typeof args === "string" ? { url: args } : args);
 
 /**
@@ -37,8 +49,10 @@ const toArgs = (args: string | FetchArgs): FetchArgs => (typeof args === "string
  * - paths are relative to /api/v1 (`"/admin/products"`), which Next rewrites to the API;
  * - the session's CSRF token is sent as `x-csrf-token`;
  * - a write refused with 403 CSRF fetches a fresh token from /auth/me and is repeated once, but
- *   only if the session still belongs to the same admin (otherwise the write would be recorded,
- *   in the stock ledger for one, under someone who never made it);
+ *   only if /auth/me still names the admin the write was first sent as (otherwise it would be
+ *   recorded, in the stock ledger for one, under someone who never made it);
+ * - once the session is known to belong to another admin (`auth.accountChanged`), no write is
+ *   sent at all until the page has reloaded; reads still go through;
  * - a 401 while someone is logged in opens ReauthDialog over the current page. Nothing navigates,
  *   so whatever was typed stays where it is. A 401 from the login form itself is a wrong password.
  */
@@ -49,18 +63,23 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
 ) => {
   const request = toArgs(args);
   const send = () => rawBaseQuery({ ...request, url: apiUrl(request.url) }, api, extraOptions);
+  const auth = () => (api.getState() as State).auth;
+
+  const method = (request.method ?? "GET").toUpperCase();
+  const isWrite = method !== "GET" && method !== "HEAD";
+  if (isWrite && auth().accountChanged) return { error: ACCOUNT_CHANGED };
+  // Who this write is made as: a retry must be made as the same admin, whatever the store says later.
+  const sentAs = auth().user?.id ?? null;
 
   let result = await send();
 
-  const method = (request.method ?? "GET").toUpperCase();
-  if (result.error?.status === 403 && errorCode(result.error) === "CSRF" && method !== "GET") {
+  if (result.error?.status === 403 && errorCode(result.error) === "CSRF" && isWrite) {
     const me = await rawBaseQuery({ url: apiUrl(ME_URL) }, api, extraOptions);
     if (me.data) {
       const session = me.data as Session;
-      const sameAdmin = (api.getState() as State).auth.user?.id === session.user.id;
       // A different admin sets `accountChanged`, and the page reloads (see ReauthDialog).
       api.dispatch(sessionStarted(session));
-      if (sameAdmin) result = await send();
+      if (sentAs !== null && session.user.id === sentAs && !auth().accountChanged) result = await send();
     } else if (me.error) {
       result = me;
     }

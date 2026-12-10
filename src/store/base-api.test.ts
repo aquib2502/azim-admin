@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { authApi } from "@/features/auth/api";
+import { errorMessage } from "@/lib/errors";
 import { api, server } from "@/test/server";
 import { sessionStarted } from "./auth-slice";
 import { baseApi } from "./base-api";
@@ -137,4 +138,68 @@ describe("baseApi", () => {
     expect(result.error).toMatchObject({ status: 403 });
     expect(store.getState().auth.accountChanged).toBe(true);
   });
+
+  it("does not retry either of two writes sent as one admin once the session names another", async () => {
+    const sent: string[] = [];
+    let release!: () => void;
+    const bothSent = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post(api("/admin/things"), async ({ request }) => {
+        const { name } = (await request.json()) as { name: string };
+        const token = request.headers.get("x-csrf-token");
+        sent.push(`${name}:${token}`);
+        if (token === "token-1") {
+          // Hold both first attempts until both are in flight, as with two quick saves.
+          if (sent.length === 2) release();
+          await bothSent;
+          return HttpResponse.json({ error: { code: "CSRF", message: "Missing or invalid CSRF token" } }, { status: 403 });
+        }
+        return HttpResponse.json({ ok: true });
+      }),
+      http.get(api("/admin/auth/me"), () =>
+        HttpResponse.json({ user: { id: "u2", email: "helper@example.com" }, csrfToken: "theirs" }),
+      ),
+    );
+    const store = signedIn();
+
+    const [a, b] = await Promise.all([
+      store.dispatch(testApi.endpoints.saveThing.initiate({ name: "A" })),
+      store.dispatch(testApi.endpoints.saveThing.initiate({ name: "B" })),
+    ]);
+
+    expect(sent.filter((entry) => entry.endsWith(":theirs"))).toEqual([]);
+    expect(a.error).toMatchObject({ status: 403 });
+    expect(b.error).toMatchObject({ status: 403 });
+    expect(store.getState().auth.accountChanged).toBe(true);
+  });
+
+  it("sends no write at all once the session is known to belong to another admin", async () => {
+    let writes = 0;
+    server.use(
+      http.post(api("/admin/things"), () => {
+        writes += 1;
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    const store = signedIn();
+    store.dispatch(sessionStarted({ user: { id: "u2", email: "helper@example.com" }, csrfToken: "theirs" }));
+    expect(store.getState().auth.accountChanged).toBe(true);
+
+    const result = await store.dispatch(testApi.endpoints.saveThing.initiate({ name: "C" }));
+
+    expect(writes).toBe(0);
+    expect(result.error).toBeDefined();
+    expect(errorMessage(result.error)).toMatch(/logged in as someone else/i);
+  });
+
+  it("still reads while the page reloads for the other admin", async () => {
+    server.use(http.get(api("/admin/things"), () => HttpResponse.json({ ok: true })));
+    const store = signedIn();
+    store.dispatch(sessionStarted({ user: { id: "u2", email: "helper@example.com" }, csrfToken: "theirs" }));
+
+    const result = await store.dispatch(testApi.endpoints.things.initiate());
+
+    expect(result.data).toEqual({ ok: true });
+  });
 });
+
