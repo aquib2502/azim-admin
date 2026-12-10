@@ -17,6 +17,9 @@ npm run dev            # http://localhost:3001, API at API_URL (default http://1
 `/api/*` and `/media/*` are rewritten to `API_URL`, so the browser only talks to this app and the
 session cookie stays first-party. Rewrites are read when `next dev` or `next build` starts.
 
+"View store" opens `NEXT_PUBLIC_STORE_URL` (default http://localhost:3000). It is built into the app,
+so set it when `next build` runs.
+
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Clicking through it safely

@@ -133,6 +133,21 @@ States, all required:
 - A size guide is edited as a table (`SizeGuideEditor`), scrolling inside its frame on phones with
   the remove-row buttons held at the right edge.
 
+## Website content
+
+For the screens that change what customers see (home page sections, pages, shop details).
+
+- Anything chosen from the catalogue (products, categories, pictures) is a ruled list in website
+  order with move up, move down and remove on each row; on phones the buttons take their own line.
+  The same thing cannot be chosen twice.
+- Say what the website will not show, in warning colours with an icon, on the row itself: "Hidden on
+  the website: switched off", "Deleted. It is removed when you save.", "Not shown: no products chosen".
+- A button's destination is chosen ("Goes to": all products, a category, a search, a page), with
+  "Another link" for a typed address. Nobody has to know an address.
+- Never prefill wording the owner would publish.
+- Records without a version number use `useSavedCopy` and `ChangedElsewhere`; long forms use `SaveBar`.
+- Links out to the website or WhatsApp open in a new tab (`rel="noopener noreferrer"`).
+
 ## Dialogs
 
 - `Dialog` for a short task that must keep the page behind it (stock change, reauth). Title is
