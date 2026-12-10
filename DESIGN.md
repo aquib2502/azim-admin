@@ -151,8 +151,11 @@ A ledger row cannot be erased, so every change to stock (`StockDialog`) works th
   when the dialog opens;
 - the primary button names the figure ("Add 10", "Remove 7", "Set to 3") and is off while the
   entry would be refused;
+- the stock is read once more on pressing; if it moved, nothing is sent and another press is asked
+  for. A figure that could not be read again is not shown as current;
 - no closing while saving; a tap outside never closes it;
 - if no answer comes back, the fields lock and the only ways on are "Try again" and "Close".
+  Leaving the screen then still warns, and reloading or closing the tab asks first.
 
 On phones the inventory is one block per variant (figure top right, buttons under the name), not
 a table with columns.

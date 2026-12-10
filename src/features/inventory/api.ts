@@ -44,7 +44,7 @@ export const inventoryApi = baseApi.injectEndpoints({
      */
     getStockRow: build.query<InventoryRow | null, { variantId: Id; sku: string; opening: string }>({
       // There is no route for one variant; the SKU search finds it.
-      query: ({ sku }) => ({ url: "/admin/inventory", params: { q: sku, pageSize: 100 } }),
+      query: ({ sku }) => ({ url: "/admin/inventory", params: { q: sku, pageSize: 100 }, timeout: STOCK_TIMEOUT }),
       transformResponse: (page: Paged<InventoryRow>, _meta, { variantId }) =>
         page.items.find((row) => row.variantId === variantId) ?? null,
       providesTags: ["Inventory"],

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRightIcon, Loader2Icon } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -22,6 +22,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { applyFieldErrors, errorCode, errorMessage } from "@/lib/errors";
 import type { InventoryRow, MovementReason, StockInput } from "@/lib/types";
+import { useAppStore } from "@/store";
 import { useApplyStockMutation, useGetStockRowQuery } from "../api";
 import {
   MAX_NOTE,
@@ -59,6 +60,9 @@ const schema = (mode: StockMode) =>
   });
 type Values = { quantity: string; reason: string; note: string };
 
+const mayHaveSaved = (name: string) =>
+  `${name}: the stock change may or may not have been saved. Check the ledger before entering it again.`;
+
 export type StockDialogProps = {
   variant: InventoryRow;
   mode: StockMode;
@@ -88,8 +92,18 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
   const text = useWatch({ control: form.control, name: "quantity" });
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  /** The request whose answer was lost: it may be in the ledger already. */
-  const [unsure, setUnsure] = useState<StockInput | null>(null);
+  /**
+   * The request whose answer was lost: it may be in the ledger already. `readAt` is when the stock
+   * was last read before it was sent, so that figure is never shown as the stock now.
+   */
+  const [unsure, setUnsure] = useState<{ input: StockInput; readAt: number } | null>(null);
+  // The same, for the moment the dialog goes away.
+  const lost = useRef(false);
+  const settle = (next: { input: StockInput; readAt: number } | null) => {
+    lost.current = next !== null;
+    setUnsure(next);
+  };
+  const warning = `stock-unsure-${opening}`;
   const busy = useRef(false);
   // False once the dialog is closed or its screen left: a late answer then only says what happened.
   const alive = useRef(true);
@@ -97,28 +111,61 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
     alive.current = true;
     return () => {
       alive.current = false;
+      // Leaving takes the retry with it, and the next entry counts as a new one.
+      if (lost.current) toast.error(mayHaveSaved(name), { id: warning, duration: 20_000 });
     };
-  }, []);
+  }, [name, warning]);
+
+  const store = useAppStore();
+  const guarded = saving || unsure !== null;
+  useEffect(() => {
+    if (!guarded) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      const { auth } = store.getState();
+      // The panel's own reload (another admin) and logout must go through.
+      if (auth.accountChanged || auth.signedOut) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [guarded, store]);
 
   const row = stock.currentData;
-  const current = row && row.trackStock ? row.stockOnHand : null;
+  // A figure left over from before a failed read is not the current one.
+  const current = !stock.error && row && row.trackStock ? row.stockOnHand : null;
   const preview = current === null ? { next: null } : previewStock(mode, current, text);
   const parsed = parseQuantity(mode, text);
+  // Setting the figure already there is not sent, but may be pressed: the stock may have moved since.
+  const same = mode === "set" && current !== null && "quantity" in parsed && parsed.quantity === current;
   const submitLabel = unsure
     ? "Try again"
-    : preview.next !== null && "quantity" in parsed
+    : (preview.next !== null || same) && "quantity" in parsed
       ? copy.submit(parsed.quantity)
       : copy.title;
 
-  const send = async (input: StockInput) => {
+  /** One save at a time, counting the look at the stock that comes before it. */
+  const exclusively = async (work: () => Promise<void>) => {
     if (busy.current) return;
     busy.current = true;
-    const again = unsure !== null;
     setSaving(true);
     setFailure(null);
     onSaving?.(variant.variantId, true);
     try {
+      await work();
+    } finally {
+      busy.current = false;
+      onSaving?.(variant.variantId, false);
+      if (alive.current) setSaving(false);
+    }
+  };
+
+  const send = async (input: StockInput, readAt: number) => {
+    const again = lost.current;
+    try {
       const result = await apply({ variantId: variant.variantId, productId: variant.productId, input }).unwrap();
+      settle(null);
+      toast.dismiss(warning);
       const what = done[input.mode](input.quantity, name);
       if (result.movement === null) toast(`${name} already had ${result.stockOnHand}. Nothing was recorded`);
       else if (again) toast(`Saved once: ${what}, leaving ${result.stockOnHand}`);
@@ -126,23 +173,23 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
       if (alive.current) onClose();
     } catch (error) {
       const refused = outcomeOf(error) === "refused";
+      const code = errorCode(error);
+      // A retry turned away at the door: the API has not said whether the first one went in.
+      const unanswered =
+        again && refused && (code === "UNAUTHENTICATED" || code === "CSRF" || code === "RATE_LIMITED" || code === null);
       if (!alive.current) {
-        toast.error(
-          refused
-            ? `${name}: not saved. ${errorMessage(error)}`
-            : `${name}: the stock change may or may not have been saved. Check the ledger before entering it again.`,
-          { duration: 20_000 },
-        );
+        toast.error(refused && !unanswered ? `${name}: not saved. ${errorMessage(error)}` : mayHaveSaved(name), {
+          id: warning,
+          duration: 20_000,
+        });
         return;
       }
-      const code = errorCode(error);
       if (!refused) {
-        setUnsure(input);
-      } else if (again && (code === "UNAUTHENTICATED" || code === "CSRF" || code === "RATE_LIMITED" || code === null)) {
-        // Turned away at the door: the API has not said whether the first one went in.
+        settle({ input, readAt });
+      } else if (unanswered) {
         setFailure(errorMessage(error));
       } else {
-        setUnsure(null);
+        settle(null);
         if (code === "CONFLICT") {
           setRequestId(newRequestId());
           form.resetField("quantity");
@@ -157,25 +204,52 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
           setFailure(applyFieldErrors(form, error));
         }
       }
-    } finally {
-      busy.current = false;
-      onSaving?.(variant.variantId, false);
-      if (alive.current) setSaving(false);
     }
+  };
+
+  /** Reads the stock once more and sends only if it is still the figure the admin was looking at. */
+  const checkThenSend = async (values: Values, seen: number) => {
+    const read = await stock.refetch();
+    const latest = read.data;
+    if (!alive.current) {
+      toast.error(`${name}: not saved. The screen was left before it was sent.`, { duration: 20_000 });
+      return;
+    }
+    // A failed read, a variant that has gone or stopped being tracked: the dialog says which.
+    if (read.error || !latest || !latest.trackStock) return;
+    if (latest.stockOnHand !== seen) {
+      setFailure(
+        `Not saved yet. The stock changed while this was open: it is now ${latest.stockOnHand}, not ${seen}. Check the figures, then press again.`,
+      );
+      return;
+    }
+    const quantity = parseQuantity(mode, values.quantity);
+    if (previewStock(mode, latest.stockOnHand, values.quantity).next === null || !("quantity" in quantity)) return;
+    await send(
+      stockInput(mode, quantity.quantity, values.reason as MovementReason, values.note, requestId),
+      read.fulfilledTimeStamp ?? 0,
+    );
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // A lost one goes again exactly as it was; today's figures must not stop it.
-    if (unsure) return void send(unsure);
+    if (unsure) return void exclusively(() => send(unsure.input, unsure.readAt));
     void form.handleSubmit(async (values) => {
       if (current === null || stock.isFetching) return;
-      const checked = previewStock(mode, current, values.quantity);
-      const quantity = parseQuantity(mode, values.quantity);
-      if (checked.next === null || !("quantity" in quantity)) return;
-      await send(stockInput(mode, quantity.quantity, values.reason as MovementReason, values.note, requestId));
+      await exclusively(() => checkThenSend(values, current));
     })(event);
   };
+
+  /** What the stock reads since a lost save; the figure from before it says nothing. */
+  const since =
+    unsure === null
+      ? null
+      : stock.isFetching
+        ? "Reading the current stock…"
+        : current !== null && (stock.fulfilledTimeStamp ?? 0) > unsure.readAt
+          ? `The stock reads ${current} now.`
+          : "The stock cannot be read.";
 
   const unavailable = stock.error
     ? errorMessage(stock.error)
@@ -203,9 +277,7 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
         <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
           <output className="block rounded-lg border bg-muted/50 px-3 py-2.5" aria-live="polite">
             {unsure ? (
-              <span className="text-sm text-muted-foreground">
-                {current === null ? "The current stock cannot be read." : `The stock reads ${current} now.`}
-              </span>
+              <span className="text-sm text-muted-foreground">{since}</span>
             ) : current === null ? (
               <span className="text-sm text-muted-foreground">
                 {unavailable ? "Current stock unknown." : "Reading the current stock…"}
@@ -312,7 +384,7 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
             <Button
               type="submit"
               disabled={
-                saving || (!unsure && (current === null || stock.isFetching || Boolean(preview.error)))
+                saving || (!unsure && (current === null || stock.isFetching || (Boolean(preview.error) && !same)))
               }
               aria-busy={saving}
             >

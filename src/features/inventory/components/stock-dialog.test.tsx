@@ -1,7 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
+import { Activity } from "react";
+import { Provider } from "react-redux";
+import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 import type { InventoryRow, StockInput } from "@/lib/types";
+import { sessionStarted } from "@/store/auth-slice";
 import { renderWithStore } from "@/test/render";
 import { api, server } from "@/test/server";
 import { thobe } from "../test-rows";
@@ -137,6 +141,7 @@ describe("StockDialog", () => {
     expect(await screen.findByText(/may or may not have been saved/)).toBeInTheDocument();
     expect(screen.getByLabelText("How many to add")).toBeDisabled();
     expect(screen.getByLabelText("Reason")).toBeDisabled();
+    await waitFor(() => expect(preview()).toHaveTextContent("The stock reads 5 now."));
     // The lost request did go in: the stock reads 8 now, and trying again must still be possible.
     server_.row.stockOnHand = 8;
 
@@ -208,5 +213,143 @@ describe("StockDialog", () => {
     expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("How many to add"), "3{Enter}");
     expect(screen.getByRole("button", { name: "Add stock" })).toBeDisabled();
+  });
+
+  it.each([
+    ["3", "Set to 3"],
+    // The same as the figure read at opening, which is no longer the stock.
+    ["5", "Set to 5"],
+  ])("stops when the stock moved while open, and sets %s only on another press", async (typed, button) => {
+    const server_ = backend(thobe, () => saved(Number(typed)));
+    const onClose = vi.fn();
+    const { user } = renderWithStore(<StockDialog variant={thobe} mode="set" onClose={onClose} />);
+    await ready();
+    await user.type(screen.getByLabelText("New quantity"), typed);
+    server_.row.stockOnHand = 8;
+
+    await user.click(screen.getByRole("button", { name: button }));
+
+    expect(await screen.findByText(/it is now 8, not 5/)).toBeInTheDocument();
+    expect(preview()).toHaveTextContent(`Current 8 → New ${typed}`);
+    expect(server_.sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(server_.sent).toHaveLength(1);
+    expect(server_.sent[0]).toMatchObject({ mode: "set", quantity: Number(typed) });
+  });
+
+  it("records nothing when the figure set is still the stock", async () => {
+    const server_ = backend(thobe);
+    const { user } = renderWithStore(<StockDialog variant={thobe} mode="set" onClose={() => {}} />);
+    await ready();
+    await user.type(screen.getByLabelText("New quantity"), "5");
+
+    await user.click(screen.getByRole("button", { name: "Set to 5" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set to 5" })).toBeEnabled());
+    expect(screen.getByText("The stock is already 5.")).toBeInTheDocument();
+    expect(server_.sent).toEqual([]);
+  });
+
+  it("sends nothing and shows no figure when the stock cannot be read again", async () => {
+    const server_ = backend(thobe);
+    const { user } = renderWithStore(<StockDialog variant={thobe} mode="add" onClose={() => {}} />);
+    await ready();
+    await user.type(screen.getByLabelText("How many to add"), "3");
+    server.use(http.get(api("/admin/inventory"), () => HttpResponse.error()));
+
+    await user.click(screen.getByRole("button", { name: "Add 3" }));
+
+    expect(await screen.findByText(/Cannot reach the server/)).toBeInTheDocument();
+    expect(preview()).toHaveTextContent("Current stock unknown");
+    expect(screen.getByRole("button", { name: "Add stock" })).toBeDisabled();
+    expect(server_.sent).toEqual([]);
+  });
+
+  it("does not pass off the figure from before a lost save as the stock now", async () => {
+    backend(thobe, () => {
+      server.use(http.get(api("/admin/inventory"), () => HttpResponse.error()));
+      return HttpResponse.error();
+    });
+    const { user } = renderWithStore(<StockDialog variant={thobe} mode="add" onClose={() => {}} />);
+    await ready();
+    await user.type(screen.getByLabelText("How many to add"), "3{Enter}");
+
+    await waitFor(() => expect(preview()).toHaveTextContent("The stock cannot be read."));
+    expect(preview()).not.toHaveTextContent("5");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+  });
+
+  /** True when closing or reloading the tab would make the browser ask first. */
+  const asksBeforeUnload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("asks before a reload while saving or unsure, but not when the panel forces one", async () => {
+    backend(
+      thobe,
+      async () => {
+        await delay(300);
+        return HttpResponse.error();
+      },
+      () => saved(8),
+    );
+    const onClose = vi.fn();
+    const { user, store } = renderWithStore(<StockDialog variant={thobe} mode="add" onClose={onClose} />);
+    await ready();
+    await user.type(screen.getByLabelText("How many to add"), "3");
+    expect(asksBeforeUnload()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Add 3" }));
+    expect(asksBeforeUnload()).toBe(true);
+    await screen.findByText(/may or may not have been saved/);
+    expect(asksBeforeUnload()).toBe(true);
+
+    store.dispatch(sessionStarted({ user: { id: "u2", email: "other@example.com" }, csrfToken: "t2" }));
+    expect(asksBeforeUnload()).toBe(false);
+  });
+
+  /** A dialog on a screen that can be left, as Next hides it. */
+  const hideable = () => {
+    const screenAt = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <StockDialog variant={thobe} mode="add" onClose={() => {}} />
+      </Activity>
+    );
+    const view = renderWithStore(screenAt("visible"));
+    const hide = () => view.rerender(<Provider store={view.store}>{screenAt("hidden")}</Provider>);
+    return { ...view, hide };
+  };
+
+  const WARNING = "Thobe, M / White: the stock change may or may not have been saved. Check the ledger before entering it again.";
+
+  it("still warns when its screen is left after a lost answer", async () => {
+    const warned = vi.spyOn(toast, "error");
+    backend(thobe, () => HttpResponse.error());
+    const { user, hide } = hideable();
+    await ready();
+    await user.type(screen.getByLabelText("How many to add"), "3{Enter}");
+    await screen.findByText(/may or may not have been saved\. Try again/);
+    expect(warned).not.toHaveBeenCalled();
+
+    hide();
+
+    expect(warned).toHaveBeenCalledWith(WARNING, expect.objectContaining({ duration: 20_000 }));
+  });
+
+  it("does not warn once a retry has saved it", async () => {
+    const warned = vi.spyOn(toast, "error");
+    backend(thobe, () => HttpResponse.error(), () => saved(8));
+    const { user, hide } = hideable();
+    await ready();
+    await user.type(screen.getByLabelText("How many to add"), "3{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText(/may or may not have been saved/)).not.toBeInTheDocument());
+
+    hide();
+
+    expect(warned).not.toHaveBeenCalled();
   });
 });
