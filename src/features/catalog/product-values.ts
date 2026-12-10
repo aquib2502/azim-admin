@@ -309,43 +309,118 @@ export const productSchema = z
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The fields of a variant the admin types; the others (id, SKU, stock, history) come from the server. */
+export const TYPED_VARIANT_FIELDS = ["size", "colourId", "price", "salePrice", "lowStockThreshold", "active"] as const;
+export type TypedVariantField = (typeof TYPED_VARIANT_FIELDS)[number];
+
+/** Something the merge decided that the admin should check before saving. */
+export type MergeConflict =
+  /** Changed here and elsewhere, differently: the value typed here is kept. */
+  | { kind: "both"; field: Exclude<keyof ProductValues, "variants">; mine: unknown; theirs: unknown }
+  | { kind: "bothVariant"; row: VariantRow; field: TypedVariantField; mine: unknown; theirs: unknown }
+  /** Edited here but deleted elsewhere: dropped, with the edits. */
+  | { kind: "deletedElsewhere"; row: VariantRow }
+  /** Removed here but changed elsewhere: it stays removed (saving deletes it). */
+  | { kind: "removedHere"; row: VariantRow }
+  /** Now has stock history: its saved size and colour were put back, and the row too if it was removed. */
+  | { kind: "locked"; row: VariantRow; restored: boolean };
+
+const typedChanged = (a: VariantRow, b: VariantRow) => TYPED_VARIANT_FIELDS.some((field) => !same(a[field], b[field]));
+
 /**
- * The latest saved copy with what was typed here on top: a field changed here (against `base`,
- * the copy the form was opened from) keeps the typed value, every other field takes the latest.
- * Variants are matched row by row on `key`; rows added elsewhere are added at the end, rows deleted
- * elsewhere are dropped, rows removed here stay removed.
+ * The latest saved copy with what was typed here on top. `base` is the copy the form was made from.
+ * A field changed here keeps the typed value; every other field takes the latest. Variants are matched
+ * row by row on `key`, field by field. The latest copy's row order is kept unless rows were reordered
+ * here; rows added here go at the end. Every case where the typed value replaced a different change
+ * made elsewhere, or where something typed could not be kept, is returned in `conflicts`.
  */
-export function rebaseValues(base: ProductValues, mine: ProductValues, latest: ProductValues): ProductValues {
-  const result = { ...latest };
+export function rebaseValues(
+  base: ProductValues,
+  mine: ProductValues,
+  latest: ProductValues,
+): { values: ProductValues; conflicts: MergeConflict[] } {
+  const conflicts: MergeConflict[] = [];
+  const values = { ...latest };
   for (const field of Object.keys(latest) as (keyof ProductValues)[]) {
-    if (field !== "variants" && !same(mine[field], base[field])) {
-      (result as Record<string, unknown>)[field] = mine[field];
+    if (field === "variants" || same(mine[field], base[field])) continue;
+    (values as Record<string, unknown>)[field] = mine[field];
+    if (!same(latest[field], base[field]) && !same(mine[field], latest[field])) {
+      conflicts.push({ kind: "both", field, mine: mine[field], theirs: latest[field] });
     }
   }
-  if (same(mine.variants, base.variants)) return result;
+  if (same(mine.variants, base.variants)) return { values, conflicts };
 
   const baseRows = new Map(base.variants.map((row) => [row.key, row]));
   const latestRows = new Map(latest.variants.map((row) => [row.key, row]));
-  const variants: VariantRow[] = [];
+  const mineKeys = new Set(mine.variants.map((row) => row.key));
+  const merged = new Map<string, VariantRow>();
+
   for (const row of mine.variants) {
     const before = baseRows.get(row.key);
     if (!before) {
-      variants.push(row);
+      merged.set(row.key, row);
       continue;
     }
     const now = latestRows.get(row.key);
-    if (!now) continue;
-    const merged = { ...now };
-    for (const field of Object.keys(now) as (keyof VariantRow)[]) {
-      if (!same(row[field], before[field])) (merged as Record<string, unknown>)[field] = row[field];
+    if (!now) {
+      if (typedChanged(row, before)) conflicts.push({ kind: "deletedElsewhere", row });
+      continue;
     }
-    variants.push(merged);
+    const next: VariantRow = { ...now };
+    const fieldConflicts: { field: TypedVariantField; mine: unknown; theirs: unknown }[] = [];
+    for (const field of TYPED_VARIANT_FIELDS) {
+      if (same(row[field], before[field])) continue;
+      (next as Record<string, unknown>)[field] = row[field];
+      if (!same(now[field], before[field]) && !same(row[field], now[field])) {
+        fieldConflicts.push({ field, mine: row[field], theirs: now[field] });
+      }
+    }
+    let locked = false;
+    if (now.hasHistory && (next.size !== now.size || next.colourId !== now.colourId)) {
+      next.size = now.size;
+      next.colourId = now.colourId;
+      locked = true;
+    }
+    merged.set(row.key, next);
+    for (const conflict of fieldConflicts) {
+      if (!(locked && (conflict.field === "size" || conflict.field === "colourId"))) {
+        conflicts.push({ kind: "bothVariant", row: next, ...conflict });
+      }
+    }
+    if (locked) conflicts.push({ kind: "locked", row: next, restored: false });
+  }
+
+  for (const before of base.variants) {
+    if (mineKeys.has(before.key)) continue;
+    const now = latestRows.get(before.key);
+    if (!now) continue;
+    if (now.hasHistory) {
+      merged.set(now.key, now);
+      conflicts.push({ kind: "locked", row: now, restored: true });
+    } else if (typedChanged(now, before)) {
+      conflicts.push({ kind: "removedHere", row: now });
+    }
   }
   for (const row of latest.variants) {
-    if (!baseRows.has(row.key)) variants.push(row);
+    if (!baseRows.has(row.key)) merged.set(row.key, row);
   }
-  result.variants = variants;
-  return result;
+
+  // Reordered here: the rows that were already saved are in a different order than they were.
+  const keptOrder = mine.variants.filter((row) => baseRows.has(row.key)).map((row) => row.key);
+  const reordered = !same(
+    keptOrder,
+    base.variants.filter((row) => mineKeys.has(row.key)).map((row) => row.key),
+  );
+  const order = reordered
+    ? [...mine.variants.map((row) => row.key), ...latest.variants.map((row) => row.key)]
+    : [...latest.variants.map((row) => row.key), ...mine.variants.map((row) => row.key)];
+  const variants: VariantRow[] = [];
+  for (const key of new Set(order)) {
+    const row = merged.get(key);
+    if (row) variants.push(row);
+  }
+  values.variants = variants;
+  return { values, conflicts };
 }
 
 /** What the shop charges, over the variants it sells: "₹90.00", "₹90.00 – ₹100.00" or "On request". */

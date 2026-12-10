@@ -11,7 +11,7 @@ import { GuardedLink } from "@/components/layout/leave-guard";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { errorCode, errorMessage } from "@/lib/errors";
-import type { Id } from "@/lib/types";
+import type { Id, Product } from "@/lib/types";
 import { useDeleteProductMutation, useGetProductQuery } from "../product-api";
 import { ProductForm } from "./product-form";
 
@@ -52,10 +52,14 @@ function EditProduct({ id }: { id: Id }) {
   const [opened] = useState(() => Date.now());
   const query = useGetProductQuery(id, { refetchOnMountOrArgChange: true });
   const [remove] = useDeleteProductMutation();
-  const product = query.data;
-  const fresh = product !== undefined && (query.fulfilledTimeStamp ?? 0) >= opened;
+  const fresh = query.data !== undefined && (query.fulfilledTimeStamp ?? 0) >= opened;
+  // Once the form has been shown it stays, whatever the query does next: a screen hidden by <Activity>
+  // for over a minute loses its cache entry, and the read that follows must not unmount the draft.
+  const [shown, setShown] = useState<Product | null>(null);
+  if (fresh && shown === null) setShown(query.data ?? null);
+  const product = query.data ?? shown;
 
-  if (!fresh || !product) {
+  if (!shown || !product) {
     if (query.isFetching || !query.isError) return <ContentSkeleton />;
     return (
       <>

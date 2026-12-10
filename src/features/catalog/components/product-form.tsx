@@ -16,7 +16,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { applyFieldErrors, errorCode, errorMessage, type FieldErrorTarget } from "@/lib/errors";
-import type { Product, ProductInput } from "@/lib/types";
+import type { Category, Colour, Product, ProductInput } from "@/lib/types";
 import { useGetCategoriesQuery, useGetColoursQuery } from "../api";
 import { isDuplicate } from "../duplicate";
 import { useCreateProductMutation, useUpdateProductMutation } from "../product-api";
@@ -29,7 +29,9 @@ import {
   productSchema,
   rebaseValues,
   toValues,
+  type MergeConflict,
   type ProductValues,
+  type VariantRow,
 } from "../product-values";
 import { ChoiceGroup, TagsInput } from "./product-fields";
 import { ProductImages } from "./product-images";
@@ -49,6 +51,56 @@ function formPath(path: string): string {
     .replace(/^(variants\.\d+)\.salePricePaise$/, "$1.salePrice")
     .replace(/^images\.\d+(\..*)?$/, "images")
     .replace(/^tags\.\d+$/, "tags");
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  slug: "Web address",
+  description: "Description",
+  categoryId: "Category",
+  active: "Show in the shop",
+  featured: "Featured",
+  tags: "Tags",
+  needs: "What it is",
+  audiences: "Who it is for",
+  purposes: "What it is used for",
+  images: "Pictures",
+  size: "size",
+  colourId: "colour",
+  price: "price",
+  salePrice: "sale price",
+  lowStockThreshold: "low stock at",
+};
+
+/** One line for the admin about something a merge decided. */
+export function describeConflict(note: MergeConflict, categories: Category[], colours: Colour[]): string {
+  const colourName = (id: unknown) => colours.find((colour) => colour.id === id)?.name;
+  const rowName = (row: VariantRow) => [row.size?.trim() || null, colourName(row.colourId)].filter(Boolean).join(" · ") || "The variant with no size or colour";
+  const show = (field: string, value: unknown): string => {
+    if (field === "categoryId") return categories.find((category) => category.id === value)?.name ?? "another category";
+    if (field === "colourId") return colourName(value) ?? "no colour";
+    if (field === "images") return `${(value as unknown[]).length} pictures`;
+    if (field === "price" || field === "salePrice") return value ? `₹${String(value)}` : "blank";
+    if (typeof value === "boolean") return value ? "on" : "off";
+    if (Array.isArray(value)) return value.length ? value.join(", ") : "none";
+    const text = String(value ?? "");
+    if (text === "") return "blank";
+    return `“${text.length > 60 ? `${text.slice(0, 60)}…` : text}”`;
+  };
+  switch (note.kind) {
+    case "both":
+      return `${FIELD_LABELS[note.field]}: yours ${show(note.field, note.mine)}, theirs ${show(note.field, note.theirs)}. Yours is kept.`;
+    case "bothVariant":
+      return `${rowName(note.row)}, ${FIELD_LABELS[note.field]}: yours ${show(note.field, note.mine)}, theirs ${show(note.field, note.theirs)}. Yours is kept.`;
+    case "deletedElsewhere":
+      return `${rowName(note.row)} was deleted elsewhere, so your changes to it were dropped.`;
+    case "removedHere":
+      return `${rowName(note.row)}, which you removed, was changed elsewhere. It stays removed: saving deletes it.`;
+    case "locked":
+      return note.restored
+        ? `${rowName(note.row)} now has stock history, so it cannot be removed and was put back.`
+        : `${rowName(note.row)} now has stock history, so its size and colour were put back.`;
+  }
 }
 
 const isUnauthenticated = (error: unknown) => (error as { status?: unknown } | null)?.status === 401;
@@ -122,12 +174,26 @@ export function ProductForm({ product }: { product?: Product }) {
     };
   }, []);
 
-  /** The newer copy, with what was typed here on top. */
+  /** What the last merge could not settle on its own: listed until the next save or discard. */
+  const [mergeNotes, setMergeNotes] = useState<MergeConflict[]>([]);
+
+  /** The newer copy, with what was typed here on top; anything to check is listed. */
   const rebaseOnto = (latest: Product) => {
-    const merged = base ? rebaseValues(toValues(base), form.getValues(), toValues(latest)) : toValues(latest);
+    const merged = base
+      ? rebaseValues(toValues(base), form.getValues(), toValues(latest))
+      : { values: toValues(latest), conflicts: [] };
     form.reset(toValues(latest));
-    form.reset(merged, { keepDefaultValues: true });
+    form.reset(merged.values, { keepDefaultValues: true });
     setBase(latest);
+    setMergeNotes(merged.conflicts);
+  };
+
+  /**
+   * After starting or stopping stock counting here. If the product's content also changed elsewhere,
+   * the form keeps its copy and the warning asks; otherwise the new version is taken quietly.
+   */
+  const trackingChanged = (latest: Product) => {
+    if (base && same(content(latest), content(base))) rebaseOnto(latest);
   };
 
   useEffect(() => {
@@ -156,6 +222,10 @@ export function ProductForm({ product }: { product?: Product }) {
     setFormError(message);
     if (message) showAlerts();
   };
+  // Notes from a merge can land below the fold too.
+  useEffect(() => {
+    if (mergeNotes.length) showAlerts();
+  }, [mergeNotes]);
   // The warning about a newer copy can arrive after a failed save, below the fold: bring it into view.
   useEffect(() => {
     if (stale && isDirty) showAlerts();
@@ -201,6 +271,7 @@ export function ProductForm({ product }: { product?: Product }) {
           const saved = await update({ id: base.id, input: { ...input, version: base.version } }).unwrap();
           setBase(saved);
           form.reset(toValues(saved));
+          setMergeNotes([]);
           toast(`${saved.title} saved`);
         } else {
           const saved = await create(input).unwrap();
@@ -355,7 +426,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
         <Section title="Stock">
           {base ? (
-            <StockSection form={form} base={base} saved={saved ?? base} onChanged={rebaseOnto} />
+            <StockSection form={form} base={base} saved={saved ?? base} onChanged={trackingChanged} />
           ) : (
             <p className="text-sm text-muted-foreground">
               Stock is not counted for a new product. Once it is saved, you can start counting from this screen.
@@ -436,11 +507,24 @@ export function ProductForm({ product }: { product?: Product }) {
                     form.reset(toValues(product));
                     setBase(product);
                     setFormError(null);
+                    setMergeNotes([]);
                   }}
                 >
                   Discard my changes
                 </ConfirmButton>
               </div>
+            </div>
+          </FormAlert>
+        )}
+        {mergeNotes.length > 0 && (
+          <FormAlert tone="warning">
+            <div className="flex flex-col gap-2">
+              <p>The newer copy is in, with your changes on top. Check these before saving:</p>
+              <ul className="ml-4 flex list-disc flex-col gap-1">
+                {mergeNotes.map((note, index) => (
+                  <li key={index}>{describeConflict(note, categories.data ?? [], colours.data ?? [])}</li>
+                ))}
+              </ul>
             </div>
           </FormAlert>
         )}

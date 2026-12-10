@@ -252,15 +252,34 @@ describe("productSchema", () => {
 
 describe("rebaseValues", () => {
   const base = toValues(product);
+  const [m, l] = base.variants;
 
   it("takes what changed elsewhere and keeps what was typed here", () => {
     const mine: ProductValues = { ...base, title: "White thobe, cotton" };
     const latest: ProductValues = { ...base, active: false, description: "Changed elsewhere" };
-    expect(rebaseValues(base, mine, latest)).toEqual({ ...latest, title: "White thobe, cotton" });
+    expect(rebaseValues(base, mine, latest)).toEqual({
+      values: { ...latest, title: "White thobe, cotton" },
+      conflicts: [],
+    });
+  });
+
+  it("reports a field changed on both sides, with both values", () => {
+    const mine: ProductValues = { ...base, title: "Mine", tags: ["eid", "summer"] };
+    const latest: ProductValues = { ...base, title: "Theirs", tags: ["eid", "winter"] };
+    const { values, conflicts } = rebaseValues(base, mine, latest);
+    expect(values.title).toBe("Mine");
+    expect(conflicts).toEqual([
+      { kind: "both", field: "title", mine: "Mine", theirs: "Theirs" },
+      { kind: "both", field: "tags", mine: ["eid", "summer"], theirs: ["eid", "winter"] },
+    ]);
+  });
+
+  it("does not report the same change made on both sides", () => {
+    const mine: ProductValues = { ...base, title: "Same" };
+    expect(rebaseValues(base, mine, { ...base, title: "Same" }).conflicts).toEqual([]);
   });
 
   it("merges variants by row: typed fields win, other fields and new rows come from the latest copy", () => {
-    const [m, l] = base.variants;
     const mine: ProductValues = {
       ...base,
       variants: [{ ...m, price: "95" }, l, row({ key: "new", size: "XL", price: "100" })],
@@ -268,28 +287,70 @@ describe("rebaseValues", () => {
     const added = row({ key: "elsewhere", id: "v3", size: "S", colourId: "white" });
     const latest: ProductValues = {
       ...base,
-      variants: [
-        { ...m, active: false, sku: "AZ-BBBBBB" },
-        { ...l, hasHistory: true, stockOnHand: 9 },
-        added,
-      ],
+      variants: [{ ...m, active: false, sku: "AZ-BBBBBB" }, { ...l, stockOnHand: 9 }, added],
     };
-    const result = rebaseValues(base, mine, latest).variants;
-    expect(result.map((item) => item.key)).toEqual([m.key, l.key, "new", "elsewhere"]);
-    expect(result[0]).toMatchObject({ price: "95", active: false, sku: "AZ-BBBBBB" });
-    expect(result[1]).toMatchObject({ stockOnHand: 9, hasHistory: true });
+    const { values, conflicts } = rebaseValues(base, mine, latest);
+    expect(values.variants.map((item) => item.key)).toEqual([m.key, l.key, "elsewhere", "new"]);
+    expect(values.variants[0]).toMatchObject({ price: "95", active: false, sku: "AZ-BBBBBB" });
+    expect(values.variants[1]).toMatchObject({ stockOnHand: 9 });
+    expect(conflicts).toEqual([]);
   });
 
-  it("drops a row that was deleted elsewhere, and leaves out rows removed here", () => {
-    const [m, l] = base.variants;
-    const mine: ProductValues = { ...base, variants: [{ ...m, price: "95" }] };
-    const latest: ProductValues = { ...base, variants: [l] };
-    expect(rebaseValues(base, mine, latest).variants).toEqual([]);
+  it("reports a variant field changed on both sides", () => {
+    const mine: ProductValues = { ...base, variants: [{ ...m, price: "95" }, l] };
+    const latest: ProductValues = { ...base, variants: [{ ...m, price: "100" }, l] };
+    const { values, conflicts } = rebaseValues(base, mine, latest);
+    expect(values.variants[0].price).toBe("95");
+    expect(conflicts).toEqual([{ kind: "bothVariant", row: values.variants[0], field: "price", mine: "95", theirs: "100" }]);
+  });
+
+  it("keeps their order of the rows unless the rows were reordered here", () => {
+    const edited: ProductValues = { ...base, variants: [{ ...m, price: "95" }, l] };
+    const reordered: ProductValues = { ...base, variants: [l, m] };
+    const theirs: ProductValues = { ...base, variants: [l, m] };
+    expect(rebaseValues(base, edited, theirs).values.variants.map((item) => item.key)).toEqual([l.key, m.key]);
+    expect(rebaseValues(base, reordered, base).values.variants.map((item) => item.key)).toEqual([l.key, m.key]);
+  });
+
+  it("reports an edited row deleted elsewhere, and a removed row changed elsewhere", () => {
+    const editedGone: ProductValues = { ...base, variants: [{ ...m, price: "95" }, l] };
+    const deleted = rebaseValues(base, editedGone, { ...base, variants: [l] });
+    expect(deleted.values.variants.map((item) => item.key)).toEqual([l.key]);
+    expect(deleted.conflicts).toEqual([{ kind: "deletedElsewhere", row: { ...m, price: "95" } }]);
+
+    const free = { ...m, hasHistory: false };
+    const start: ProductValues = { ...base, variants: [free, l] };
+    const removed = rebaseValues(start, { ...start, variants: [l] }, { ...start, variants: [{ ...free, price: "99" }, l] });
+    expect(removed.values.variants.map((item) => item.key)).toEqual([l.key]);
+    expect(removed.conflicts).toEqual([{ kind: "removedHere", row: { ...free, price: "99" } }]);
+  });
+
+  it("puts back the size and colour of a row that now has stock history, and restores it if removed", () => {
+    const free = { ...m, hasHistory: false };
+    const other = { ...l, hasHistory: false };
+    const start: ProductValues = { ...base, variants: [free, other] };
+    const mine: ProductValues = { ...start, variants: [{ ...free, size: "XL", price: "95" }] };
+    const latest: ProductValues = {
+      ...start,
+      variants: [
+        { ...free, hasHistory: true },
+        { ...other, hasHistory: true },
+      ],
+    };
+    const { values, conflicts } = rebaseValues(start, mine, latest);
+    expect(values.variants).toEqual([
+      { ...free, hasHistory: true, price: "95" },
+      { ...other, hasHistory: true },
+    ]);
+    expect(conflicts).toEqual([
+      { kind: "locked", row: values.variants[0], restored: false },
+      { kind: "locked", row: values.variants[1], restored: true },
+    ]);
   });
 
   it("is the latest copy when nothing was typed", () => {
     const latest: ProductValues = { ...base, title: "Renamed" };
-    expect(rebaseValues(base, base, latest)).toEqual(latest);
+    expect(rebaseValues(base, base, latest)).toEqual({ values: latest, conflicts: [] });
   });
 });
 

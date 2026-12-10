@@ -21,6 +21,15 @@ describe("rupeesToPaise", () => {
     expect(rupeesToPaise("₹ 450")).toBe(45000);
   });
 
+  it("accepts commas only as Western or Indian thousands grouping", () => {
+    expect(rupeesToPaise("1,250,000")).toBe(125000000);
+    expect(rupeesToPaise("12,50,000.50")).toBe(125000050);
+    expect(rupeesToPaise("1,250")).toBe(125000);
+    for (const text of ["90,50", "1,2,3", ",100", "100,", "1,,000", "12,5000", "1,25,0000", "1,2500", "12,500,00"]) {
+      expect(() => rupeesToPaise(text), text).toThrow("Use rupees with up to two decimals, like 1250 or 1250.50");
+    }
+  });
+
   it("means no price when blank", () => {
     expect(rupeesToPaise("")).toBeNull();
     expect(rupeesToPaise("   ")).toBeNull();

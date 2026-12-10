@@ -8,8 +8,9 @@ export const MAX_PAISE = 2_147_483_647;
 
 export const RUPEES_FORMAT = "Use rupees with up to two decimals, like 1250 or 1250.50";
 
-// Digits with optional commas (Indian or Western grouping), then up to two decimals.
-const AMOUNT = /^(\d[\d,]*)?(?:\.(\d{0,2}))?$/;
+// Plain digits, or digits grouped by commas the Western way (1,250,000) or the Indian way
+// (12,50,000), then up to two decimals. A comma anywhere else ("90,50") is refused, not guessed at.
+const AMOUNT = /^(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})?(?:\.(\d{0,2}))?$/;
 
 /**
  * Paise for a price typed in rupees, or null when blank ("price on request").
@@ -22,7 +23,7 @@ export function rupeesToPaise(text: string): number | null {
   const match = AMOUNT.exec(cleaned);
   const whole = match?.[1]?.replace(/,/g, "") ?? "";
   const fraction = match?.[2] ?? "";
-  if (!match || (whole === "" && fraction === "") || (match[1] !== undefined && whole === "")) {
+  if (!match || (whole === "" && fraction === "")) {
     throw new Error(RUPEES_FORMAT);
   }
 

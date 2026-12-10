@@ -340,4 +340,140 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     expect(title).toHaveValue("Typed, not saved");
     expect(screen.queryByText(/changed somewhere else/)).not.toBeInTheDocument();
   });
+
+  it("keeps an edit draft that was hidden for more than a minute", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let reads = 0;
+      server.use(
+        http.get(api("/admin/products/p1"), async () => {
+          reads += 1;
+          // The read after showing again is slow, so a skeleton would have time to replace the form.
+          if (reads > 1) await new Promise((resolve) => setTimeout(resolve, 2000));
+          return HttpResponse.json(product());
+        }),
+      );
+      function Screens() {
+        const [shown, setShown] = useState(true);
+        return (
+          <>
+            <Activity mode={shown ? "visible" : "hidden"}>
+              <ProductEditor id="p1" />
+            </Activity>
+            <button type="button" onClick={() => setShown(!shown)}>
+              Toggle
+            </button>
+          </>
+        );
+      }
+      const { user } = renderWithStore(
+        <LeaveGuardProvider>
+          <Screens />
+        </LeaveGuardProvider>,
+        { advanceTimers: vi.advanceTimersByTime },
+      );
+      const title = await screen.findByLabelText("Title");
+      await user.clear(title);
+      await user.type(title, "Draft title");
+      await user.click(screen.getByRole("button", { name: "Toggle" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(61_000);
+      });
+      await user.click(screen.getByRole("button", { name: "Toggle" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByLabelText("Title")).toHaveValue("Draft title");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(reads).toBe(2);
+      expect(screen.getByLabelText("Title")).toHaveValue("Draft title");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists what both sides changed after bringing in the newer copy", async () => {
+    let current = product({ version: 1 });
+    server.use(
+      http.get(api("/admin/products/p1"), () => {
+        const copy = current;
+        current = { ...current, version: 2, title: "Theirs", variants: [variant({ pricePaise: 160000 })] };
+        return HttpResponse.json(copy);
+      }),
+      http.patch(api("/admin/products/p1"), () =>
+        HttpResponse.json({ error: { code: "CONFLICT", message: "This product was changed since you opened it" } }, { status: 409 }),
+      ),
+    );
+    const { user } = renderForm(<ProductEditor id="p1" />);
+    const title = await screen.findByLabelText("Title");
+    await user.clear(title);
+    await user.type(title, "Mine");
+    const price = screen.getByLabelText("Price of variant 1, in rupees");
+    await user.clear(price);
+    await user.type(price, "1550");
+    await user.click(screen.getByRole("button", { name: "Save product" }));
+    await user.click(await screen.findByRole("button", { name: "Bring in the newer copy" }));
+
+    expect(await screen.findByText("Title: yours “Mine”, theirs “Theirs”. Yours is kept.")).toBeInTheDocument();
+    expect(screen.getByText("52 · White, price: yours ₹1550, theirs ₹1600. Yours is kept.")).toBeInTheDocument();
+  });
+
+  it("does not quietly take a newer copy after counting starts if the product also changed elsewhere", async () => {
+    let tracked = false;
+    const current = () => product({ trackStock: tracked, version: tracked ? 3 : 1, title: tracked ? "Renamed elsewhere" : "White thobe" });
+    server.use(
+      http.get(api("/admin/products/p1"), () => HttpResponse.json(current())),
+      http.put(api("/admin/products/p1/tracking"), () => {
+        tracked = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = renderForm(<ProductEditor id="p1" />);
+    const description = await screen.findByLabelText("Description");
+    await user.type(description, "Typed here");
+    await user.click(screen.getByRole("button", { name: "Start counting stock" }));
+    const dialog = await screen.findByRole("dialog", { name: "Start counting stock" });
+    await within(dialog).findByRole("textbox");
+    await user.click(within(dialog).getByRole("button", { name: "Start counting" }));
+
+    expect(await screen.findByText(/This product was changed somewhere else/)).toBeInTheDocument();
+    expect(description).toHaveValue("Typed here");
+    expect(screen.getByLabelText("Title")).toHaveValue("White thobe");
+  });
+
+  it("puts back the size of a variant that gains stock history while its size was being changed", async () => {
+    let tracked = false;
+    const current = () =>
+      product({ trackStock: tracked, version: tracked ? 2 : 1, variants: [variant({ hasHistory: tracked, stockOnHand: tracked ? 4 : 0 })] });
+    let sent: ProductUpdate | undefined;
+    server.use(
+      http.get(api("/admin/products/p1"), () => HttpResponse.json(current())),
+      http.put(api("/admin/products/p1/tracking"), () => {
+        tracked = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.patch(api("/admin/products/p1"), async ({ request }) => {
+        sent = (await request.json()) as ProductUpdate;
+        return HttpResponse.json(current());
+      }),
+    );
+    const { user } = renderForm(<ProductEditor id="p1" />);
+    const size = await screen.findByLabelText("Size of variant 1");
+    await user.clear(size);
+    await user.type(size, "60");
+    await user.click(screen.getByRole("button", { name: "Start counting stock" }));
+    const dialog = await screen.findByRole("dialog", { name: "Start counting stock" });
+    const [quantity] = await within(dialog).findAllByRole("textbox");
+    await user.clear(quantity);
+    await user.type(quantity, "4");
+    await user.click(within(dialog).getByRole("button", { name: "Start counting" }));
+
+    expect(await screen.findByText("52 · White now has stock history, so its size and colour were put back.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Size of variant 1")).toHaveValue("52");
+    expect(screen.getByLabelText("Size of variant 1")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Save product" }));
+    await waitFor(() => expect(sent?.variants[0]).toMatchObject({ id: "v1", size: "52", colourId: "white" }));
+  });
 });
