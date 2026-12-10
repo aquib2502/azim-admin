@@ -88,7 +88,23 @@ export function StockTracking({ product, unsavedVariants, onChanged }: StockTrac
   );
 }
 
-function StartTrackingDialog({ product, unsavedVariants, onChanged }: StockTrackingProps) {
+export type StartTrackingDialogProps = {
+  product: Pick<Product, "id">;
+  unsavedVariants?: boolean;
+  onChanged?: (latest: Product) => void;
+  /** The trigger's words and, in a list, its fuller name. */
+  triggerLabel?: string;
+  triggerName?: string;
+};
+
+/** Also opened from the inventory, on any untracked row of the product. */
+export function StartTrackingDialog({
+  product,
+  unsavedVariants = false,
+  onChanged,
+  triggerLabel = "Start counting stock",
+  triggerName,
+}: StartTrackingDialogProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [variants, setVariants] = useState<Variant[] | null>(null);
@@ -131,7 +147,7 @@ function StartTrackingDialog({ product, unsavedVariants, onChanged }: StockTrack
         enabled: true,
         openings: variants.map((variant) => ({ variantId: variant.id, quantity: Number(quantities[variant.id]) })),
       }).unwrap();
-      onChanged(await fetchLatest(product.id));
+      onChanged?.(await fetchLatest(product.id));
       toast("Stock counting started");
       setOpen(false);
     } catch (error) {
@@ -156,8 +172,8 @@ function StartTrackingDialog({ product, unsavedVariants, onChanged }: StockTrack
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="self-start">
-          Start counting stock
+        <Button type="button" variant="outline" className="self-start" aria-label={triggerName}>
+          {triggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-md">

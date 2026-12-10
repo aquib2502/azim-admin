@@ -143,6 +143,20 @@ States, all required:
   the dialog in the server's words.
 - Prefer inline editing or a page over a dialog when the task has more than a handful of fields.
 
+## Stock changes
+
+A ledger row cannot be erased, so every change to stock (`StockDialog`) works the same way:
+
+- the item and its SKU under the title, then "Current 5 → New 8" in large figures, read afresh
+  when the dialog opens;
+- the primary button names the figure ("Add 10", "Remove 7", "Set to 3") and is off while the
+  entry would be refused;
+- no closing while saving; a tap outside never closes it;
+- if no answer comes back, the fields lock and the only ways on are "Try again" and "Close".
+
+On phones the inventory is one block per variant (figure top right, buttons under the name), not
+a table with columns.
+
 ## Feedback
 
 - Toasts (`sonner`, bottom right, raised 80 px (104 px on phones) so they never cover a form's sticky
@@ -150,8 +164,8 @@ States, all required:
   ("Colour saved"). Errors that need action stay on the page, not in a toast.
 - Loading uses skeletons in the shape of the content, never a spinner in the middle of a screen.
   Spinners only inside the button that is working.
-- Stock state, when shown: words first ("Low · 2 left", "Sold out", "In stock", "Not tracked").
-  Low uses the warning colours, sold out the error colours, the others stay grey.
+- Stock state, when shown: the figure, with words under it ("Low stock", "Sold out", "In stock",
+  "Not tracked"). Low uses the warning colours, sold out the error colours, the others stay grey.
 
 ## Copy
 

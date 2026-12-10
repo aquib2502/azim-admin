@@ -2,7 +2,7 @@
 
 import { ImageOffIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { DataTable, type Column } from "@/components/data-table/data-table";
 import { FormAlert } from "@/components/forms/form-alert";
@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { MediaImage } from "@/features/media/components/media-image";
 import { useResetOnHide } from "@/hooks/use-reset-on-hide";
+import { useSettled } from "@/hooks/use-settled";
 import { errorMessage } from "@/lib/errors";
 import type { Product } from "@/lib/types";
 import { useGetCategoriesQuery } from "../api";
@@ -26,16 +27,6 @@ import {
 import { priceSummary } from "../product-values";
 
 type Shown = "all" | "true" | "false";
-
-/** Waits for typing to pause before searching. */
-function useSettled(value: string, delay = 300) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
-}
 
 export function ProductList() {
   const id = useId();
