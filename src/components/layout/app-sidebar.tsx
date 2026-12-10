@@ -1,7 +1,6 @@
 "use client";
 
 import { LogOutIcon } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Sidebar,
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useLogout } from "@/features/auth/use-logout";
 import { useAppSelector } from "@/store";
+import { GuardedLink, useLeaveGuard } from "./leave-guard";
 import { NAV, isActive } from "./nav";
 import { Wordmark } from "./wordmark";
 
@@ -27,6 +27,7 @@ export function AppSidebar() {
   const { setOpenMobile } = useSidebar();
   const email = useAppSelector((state) => state.auth.user?.email);
   const { logout, isLoggingOut } = useLogout();
+  const { requestLeave } = useLeaveGuard();
 
   return (
     <Sidebar>
@@ -48,10 +49,10 @@ export function AppSidebar() {
                       isActive={active}
                       className="h-10 text-sidebar-foreground/80 md:h-8 data-active:text-sidebar-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-foreground"
                     >
-                      <Link href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)}>
+                      <GuardedLink href={item.href} aria-current={active ? "page" : undefined} onClick={() => setOpenMobile(false)}>
                         <item.icon aria-hidden />
                         <span>{item.title}</span>
-                      </Link>
+                      </GuardedLink>
                     </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -68,7 +69,7 @@ export function AppSidebar() {
               {email ?? " "}
             </p>
             <SidebarMenuButton
-              onClick={() => void logout()}
+              onClick={() => requestLeave(() => void logout())}
               disabled={isLoggingOut}
               className="h-10 text-sidebar-foreground/80 md:h-8 [&_svg]:text-muted-foreground"
             >

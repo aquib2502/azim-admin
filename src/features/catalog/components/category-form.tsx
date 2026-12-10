@@ -9,6 +9,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { FormAlert } from "@/components/forms/form-alert";
+import { useUnsavedChanges } from "@/components/layout/leave-guard";
 import { SizeGuideEditor } from "@/components/forms/size-guide-editor";
 import { MediaPicker } from "@/components/media-picker/media-picker";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ export function CategoryForm({ category }: { category?: Category }) {
   });
   const { isDirty, errors } = form.formState;
   const saving = creating.isLoading || updating.isLoading;
+  useUnsavedChanges(isDirty);
 
   // Newer data from the server replaces an untouched form, never one with typing in it.
   useEffect(() => {

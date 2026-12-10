@@ -35,15 +35,19 @@ export type MediaPickerProps = {
   /** Media ids, in the order they were chosen. */
   value: Id[];
   onChange: (value: Id[]) => void;
+  /** Show the chosen images under the button (default). Off when the screen lists them itself. */
+  showChosen?: boolean;
+  /** The button's text; defaults to "Choose image(s)" or "Change image". */
+  label?: string;
 };
 
 /**
  * The chosen images as thumbnails, and a dialog to browse the library or upload into it.
  * `onChange` is called when the dialog is confirmed or a thumbnail is removed.
  */
-export function MediaPicker({ multiple = false, max, value, onChange }: MediaPickerProps) {
+export function MediaPicker({ multiple = false, max, value, onChange, showChosen = true, label }: MediaPickerProps) {
   const [open, setOpen] = useState(false);
-  const { data, isFetching } = useGetMediaQuery(undefined, { skip: value.length === 0 });
+  const { data, isFetching } = useGetMediaQuery(undefined, { skip: value.length === 0 || !showChosen });
   useResetOnHide(() => setOpen(false));
   const noun = multiple ? "images" : "image";
 
@@ -65,7 +69,7 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
 
   return (
     <div className="flex flex-col items-start gap-3">
-      {value.length > 0 && (
+      {showChosen && value.length > 0 && (
         <ul className="flex flex-wrap gap-3">
           {value.map((id, index) => {
             const media = data?.find((item) => item.id === id);
@@ -103,7 +107,7 @@ export function MediaPicker({ multiple = false, max, value, onChange }: MediaPic
         <DialogTrigger asChild>
           <Button type="button" variant="outline">
             <ImagePlusIcon aria-hidden />
-            {!multiple && value.length > 0 ? "Change image" : `Choose ${noun}`}
+            {label ?? (!multiple && value.length > 0 ? "Change image" : `Choose ${noun}`)}
           </Button>
         </DialogTrigger>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl">

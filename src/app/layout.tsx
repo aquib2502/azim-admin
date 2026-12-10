@@ -22,7 +22,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <StoreProvider>
           <TooltipProvider>{children}</TooltipProvider>
-          <Toaster position="bottom-right" />
+          {/* Raised clear of a form's sticky save bar (about 57 px high, 93 px on phones). */}
+          <Toaster position="bottom-right" offset={{ bottom: 80, right: 24 }} mobileOffset={{ bottom: 104 }} />
         </StoreProvider>
       </body>
     </html>

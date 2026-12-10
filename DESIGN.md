@@ -105,7 +105,15 @@ States, all required:
   saves once.
 - Money is typed in rupees and stored in paise (task A3's helpers). Show it as `₹1,250.00`
   (`en-IN`).
-- Long forms warn before leaving with unsaved changes (A3).
+- Long forms warn before leaving with unsaved changes: call `useUnsavedChanges(isDirty)` from
+  `@/components/layout/leave-guard` and use `GuardedLink` (or `useLeaveGuard().requestLeave`) for
+  links out of the screen. Sidebar links, Back/Forward and closing the tab are already covered.
+- A long form has a sticky save bar at the bottom (`border-t bg-background`): "Unsaved changes" in
+  warning colours on the left, Cancel and the primary button on the right (side by side on phones).
+  While saving, the fields sit in a disabled `fieldset`.
+- Choice lists use `NativeSelect` (`@/components/ui/native-select`): the system picker on phones.
+- Editable rows (variants, a product's pictures) are a ruled table from `lg` up and one bordered
+  block per row below it, with visible labels and the row's name and order buttons at its head.
 - A switch in a list saves at once; a switch in a form saves with the form.
 
 ## Pictures
@@ -137,7 +145,8 @@ States, all required:
 
 ## Feedback
 
-- Toasts (`sonner`, bottom right) for completed actions: short past tense, no exclamation marks
+- Toasts (`sonner`, bottom right, raised 80 px (104 px on phones) so they never cover a form's sticky
+  save bar) for completed actions: short past tense, no exclamation marks
   ("Colour saved"). Errors that need action stay on the page, not in a toast.
 - Loading uses skeletons in the shape of the content, never a spinner in the middle of a screen.
   Spinners only inside the button that is working.
