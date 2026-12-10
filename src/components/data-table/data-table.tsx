@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, RotateCwIcon } from "lucide-react";
+import { RotateCwIcon } from "lucide-react";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "./pagination-bar";
 
 export type Column<T> = {
   /** Unique within the table. */
@@ -90,8 +91,6 @@ export function DataTable<T>({
   const hasRows = data !== undefined && data.length > 0;
   const showError = Boolean(error) && !isLoading;
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const first = hasRows ? (page - 1) * pageSize + 1 : 0;
-  const last = hasRows ? Math.min(total, page * pageSize) : 0;
   // A later page left empty (its last row deleted, or a stale ?page=): keep the way back visible
   // and move to the last page that still has rows.
   const pastTheEnd = !hasRows && data !== undefined && page > 1;
@@ -176,35 +175,14 @@ export function DataTable<T>({
       </Table>
 
       {!isLoading && data !== undefined && (total > 0 || page > 1) && (
-        <nav
-          aria-label="Pagination"
-          className="flex items-center justify-between gap-3 border-t px-4 py-2 text-sm text-muted-foreground"
-        >
-          <span>{hasRows ? `${first}–${last} of ${total}` : `0 of ${total}`}</span>
-          <div className="flex items-center gap-1">
-            <span className="mr-2 hidden sm:inline">
-              Page {page} of {pages}
-            </span>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Previous page"
-              disabled={page <= 1}
-              onClick={() => onPageChange(page - 1)}
-            >
-              <ChevronLeftIcon aria-hidden />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Next page"
-              disabled={page >= pages}
-              onClick={() => onPageChange(page + 1)}
-            >
-              <ChevronRightIcon aria-hidden />
-            </Button>
-          </div>
-        </nav>
+        <PaginationBar
+          className="border-t px-4 py-2"
+          page={page}
+          pageSize={pageSize}
+          shown={data.length}
+          total={total}
+          onPageChange={onPageChange}
+        />
       )}
     </div>
   );

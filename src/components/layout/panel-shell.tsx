@@ -15,7 +15,8 @@ export function PanelShell({ defaultOpen, children }: { defaultOpen: boolean; ch
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar />
-      <SidebarInset>
+      {/* min-w-0: a wide table scrolls inside its frame instead of widening the page. */}
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 md:h-12 md:px-4">
           <SidebarTrigger className="size-10 md:size-8" />
           <Wordmark className="md:hidden" />

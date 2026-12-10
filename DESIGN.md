@@ -106,6 +106,24 @@ States, all required:
 - Money is typed in rupees and stored in paise (task A3's helpers). Show it as `₹1,250.00`
   (`en-IN`).
 - Long forms warn before leaving with unsaved changes (A3).
+- A switch in a list saves at once; a switch in a form saves with the form.
+
+## Pictures
+
+- `MediaPicker` (`@/components/media-picker/media-picker`) is the only way to choose an image. Do not
+  add another upload control to a form.
+- Pictures sit whole (`object-contain`) on `bg-muted` tiles with a hairline edge; the shop's photos
+  come in every shape. 24 to a page in a grid with the table's pagination footer.
+- A chosen tile has a 2 px dark ring and a dark badge: a tick, or its number when order matters.
+- Always say what is accepted where something can be uploaded ("JPEG, PNG or WebP, up to 8 MB
+  each"), and list every file that was refused with its reason.
+
+## Colour swatches and size tables
+
+- The shop's own colours are data, not interface colour: a 20 px square with a `border-input` edge
+  (so white shows), always beside the colour's name.
+- A size guide is edited as a table (`SizeGuideEditor`), scrolling inside its frame on phones with
+  the remove-row buttons held at the right edge.
 
 ## Dialogs
 

@@ -50,6 +50,15 @@ export type Category = {
   sizeGuide: SizeGuide;
 };
 
+/** POST /admin/categories; PATCH takes any part of it. `slug` and `order` are chosen by the API when absent. */
+export type CategoryInput = Omit<Category, "id" | "image" | "slug" | "order"> & {
+  imageId: Id | null;
+  slug?: string;
+  order?: number;
+};
+/** POST /admin/colours; PATCH takes any part of it. */
+export type ColourInput = Omit<Colour, "id">;
+
 export type ProductImage = { id: Id; media: Media; colourId: Id | null; display: ImageDisplay; order: number };
 
 export type Variant = {
