@@ -35,13 +35,18 @@ CORS. In production the API marks that cookie `Secure`: use HTTPS, or `localhost
 
 ## Docker
 
+On a real server the admin is built and run, with HTTPS in front of it, by
+`azim-backend/docker-compose.prod.yml`: follow `azim-backend/docs/deployment.md`. To build and run
+the image by itself:
+
 ```sh
 docker build -t azim-admin \
   --build-arg API_URL=http://api:4000 \
   --build-arg NEXT_PUBLIC_STORE_URL=https://www.example.com .
 ```
 
-With the API started by `azim-backend`'s Compose file, join its network so that `api` resolves:
+With the API started by `azim-backend`'s development Compose file (`docker-compose.yml`), join its
+network so that `api` resolves:
 
 ```sh
 docker run -d --name azim-admin --restart unless-stopped \
