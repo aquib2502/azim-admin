@@ -242,7 +242,7 @@ export function AnalyticsScreen() {
     <>
       <PageHeader
         title="Analytics"
-        description="How stock has moved, by India days."
+        description="Every stock change, by India days. Only “Not moved” is limited to tracked items."
         actions={
           <div role="group" aria-label="Period" className="flex gap-2">
             {PRESETS.map((preset) => (

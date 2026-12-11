@@ -31,8 +31,7 @@ Next writes the rewrites into the build, and `NEXT_PUBLIC_` values into the brow
 To change one, build again.
 
 The browser only ever talks to this app, so the session cookie stays first-party and the API needs no
-CORS. In production the API marks that cookie `Secure`: serve the admin over HTTPS (browsers also
-accept it on `localhost` and `127.0.0.1`).
+CORS. In production the API marks that cookie `Secure`: use HTTPS, or `localhost` in development.
 
 ## Docker
 
@@ -54,7 +53,12 @@ For an API running on the host instead, build with `--build-arg API_URL=http://h
 
 The image runs the standalone server as the unprivileged `node` user on port 3001. Its health check
 asks for `/login`, so it reports on this app, not on the API. It keeps no data: nothing to mount or
-back up. Put a reverse proxy with HTTPS in front of it before opening it to the internet.
+back up.
+
+Before opening it to the internet, put a reverse proxy with HTTPS in front of it, and have the proxy
+set `X-Forwarded-For`, **overwriting** whatever the client sent (not adding to it). Never expose the
+admin directly: this app passes the header on to the API, so a client that can write it can get past
+the login attempt limit.
 
 ## Clicking through it safely
 

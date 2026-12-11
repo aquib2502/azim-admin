@@ -119,13 +119,15 @@ export function StartTrackingDialog({
   });
 
   // The dialog lists the variants as saved now, not as the form or the cache last saw them.
-  const load = async () => {
+  // `notice` is shown with the list once it has been read; a failed read shows its own error instead.
+  const load = async (notice: string | null = null) => {
     setVariants(null);
     setFailure(null);
     try {
       const latest = await fetchLatest(product.id);
       setVariants(latest.variants);
       setQuantities(Object.fromEntries(latest.variants.map((variant) => [variant.id, String(variant.stockOnHand)])));
+      setFailure(notice);
     } catch (error) {
       setFailure(errorMessage(error));
     }
@@ -152,8 +154,7 @@ export function StartTrackingDialog({
       setOpen(false);
     } catch (error) {
       if (apiErrorOf(error)?.fields?.openings || Object.keys(apiErrorOf(error)?.fields ?? {}).some((key) => key.startsWith("openings."))) {
-        setFailure("The product's variants changed while this was open. Check the list below and try again.");
-        await load();
+        await load("The product's variants changed while this was open. Check the list below and try again.");
       } else {
         setFailure(errorMessage(error));
       }

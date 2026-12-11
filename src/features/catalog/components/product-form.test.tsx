@@ -512,4 +512,27 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await waitFor(() => expect(sent?.variants[0]).toMatchObject({ id: "v1", size: "52", colourId: "white" }));
   });
+
+  it("says the variants changed, above the list as read again, when the openings no longer match", async () => {
+    let changed = false;
+    const current = () => product({ variants: changed ? [variant(), variant({ id: "v2", size: "54" })] : [variant()] });
+    server.use(
+      http.get(api("/admin/products/p1"), () => HttpResponse.json(current())),
+      http.put(api("/admin/products/p1/tracking"), () => {
+        changed = true;
+        return HttpResponse.json(
+          { error: { code: "VALIDATION", message: "Invalid input", fields: { openings: "Name every variant" } } },
+          { status: 400 },
+        );
+      }),
+    );
+    const { user } = renderForm(<ProductForm product={current()} />);
+    await user.click(screen.getByRole("button", { name: "Start counting stock" }));
+    const dialog = await screen.findByRole("dialog", { name: "Start counting stock" });
+    await within(dialog).findByRole("textbox");
+    await user.click(within(dialog).getByRole("button", { name: "Start counting" }));
+
+    await waitFor(() => expect(within(dialog).getAllByRole("textbox")).toHaveLength(2));
+    expect(await within(dialog).findByText(/variants changed while this was open/)).toBeInTheDocument();
+  });
 });

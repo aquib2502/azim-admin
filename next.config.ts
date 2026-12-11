@@ -22,6 +22,18 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // No page of the admin may be framed, so another site cannot trick a signed-in click.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${apiUrl}/api/:path*` },
