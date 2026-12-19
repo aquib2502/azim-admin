@@ -36,7 +36,7 @@ describe("SectionList", () => {
 
     await user.click(screen.getByRole("switch", { name: "Show First on the website" }));
     await waitFor(() => expect(sent[1]).toEqual({ active: false }));
-    expect(screen.getByRole("link", { name: "View store" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("link", { name: "See my website" })).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("writes nothing on opening", async () => {

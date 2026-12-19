@@ -5,7 +5,9 @@ import { useId, useState } from "react";
 import { Controller, useFormState, useWatch, type UseFormReturn } from "react-hook-form";
 import { ConfirmButton } from "@/components/layout/confirm-button";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
+import { MoreOptions } from "@/components/forms/more-options";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +24,7 @@ import {
   type ProductValues,
   type VariantRow,
 } from "../product-values";
+import { ColourForm } from "./colour-form";
 import { ColourSwatch } from "./colour-swatch";
 
 type Form = UseFormReturn<ProductValues>;
@@ -68,12 +71,12 @@ export function VariantGrid({ form, colours, trackStock, guideSizes }: VariantGr
             <p className="flex items-start gap-2">
               <LockIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span>
-                Variants with stock history keep their size and colour and cannot be removed. To stop selling one,
-                switch it off; for a different size or colour, add a new variant.
+                Items with stock history keep their size and colour and cannot be removed. To stop selling one,
+                switch it off; for a different size or colour, add a new one.
               </span>
             </p>
           )}
-          {trackStock && <p>Low stock at: leave it blank to use the shop&rsquo;s default.</p>}
+          {trackStock && <p>Warn at: leave it blank to use your usual number from Settings.</p>}
         </div>
       )}
 
@@ -85,14 +88,14 @@ export function VariantGrid({ form, colours, trackStock, guideSizes }: VariantGr
             columns,
           )}
         >
-          <span>Order</span>
+          <span>Move</span>
           <span>Size</span>
           <span>Colour</span>
           <span className="text-right">Price (₹)</span>
           <span className="text-right">Sale price (₹)</span>
-          {trackStock && <span className="text-right">Low stock at</span>}
+          {trackStock && <span className="text-right">Warn at</span>}
           {trackStock && <span className="text-right">In stock</span>}
-          <span>In shop</span>
+          <span>Show</span>
           <span className="sr-only">Remove</span>
         </div>
         {rows.map((row, index) => (
@@ -121,10 +124,10 @@ export function VariantGrid({ form, colours, trackStock, guideSizes }: VariantGr
           onClick={() => setRows([...rows, newVariant()])}
         >
           <PlusIcon aria-hidden />
-          Add a variant
+          Add one by hand
         </Button>
         <p className="text-sm text-muted-foreground">
-          The shop lists them in this order. A blank price shows as &ldquo;Price on request&rdquo;.
+          The website lists them in this order. A blank price shows as &ldquo;Price on request&rdquo;.
         </p>
       </div>
     </div>
@@ -164,7 +167,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
   return (
     <div
       role="group"
-      aria-label={`Variant ${index + 1}: ${name}`}
+      aria-label={`Option ${index + 1}: ${name}`}
       className={cn(
         "grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 rounded-lg border p-3 lg:items-start lg:gap-y-1 lg:rounded-none lg:border-0 lg:border-b lg:px-3 lg:py-2 lg:last:border-b-0",
         columns,
@@ -175,7 +178,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
       <div className="col-span-2 flex items-center justify-between gap-2 lg:col-span-1 lg:order-none lg:pt-0">
         <p className="min-w-0 truncate text-sm font-medium lg:hidden">
           {name}
-          {!row.active && <span className="font-normal text-muted-foreground"> · not in the shop</span>}
+          {!row.active && <span className="font-normal text-muted-foreground"> · hidden</span>}
         </p>
         <span className="flex shrink-0 gap-2 lg:gap-1">
           <Button
@@ -220,7 +223,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
               disabled={locked}
               aria-describedby={locked ? lockNote : undefined}
               aria-invalid={fieldState.invalid}
-              aria-label={`Size of variant ${index + 1}`}
+              aria-label={`Size of option ${index + 1}`}
             />
             {row.sku && <span className="truncate font-mono text-xs text-muted-foreground">{row.sku}</span>}
             <FieldError errors={[fieldState.error]} />
@@ -249,7 +252,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
                 disabled={locked}
                 aria-describedby={locked ? lockNote : undefined}
                 aria-invalid={fieldState.invalid}
-                aria-label={`Colour of variant ${index + 1}`}
+                aria-label={`Colour of option ${index + 1}`}
               >
                 <option value="">No colour</option>
                 {colours.map((colour) => (
@@ -279,7 +282,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
                 autoComplete="off"
                 className="text-right tabular-nums"
                 aria-invalid={fieldState.invalid}
-                aria-label={`${field === "price" ? "Price" : "Sale price"} of variant ${index + 1}, in rupees`}
+                aria-label={`${field === "price" ? "Price" : "Sale price"} of option ${index + 1}, in rupees`}
               />
               <FieldError errors={[fieldState.error]} />
             </div>
@@ -294,7 +297,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
             control={form.control}
             render={({ field, fieldState }) => (
               <div className="flex min-w-0 flex-col gap-1.5">
-                {label("threshold", "Low stock at")}
+                {label("threshold", "Warn at")}
                 <Input
                   {...field}
                   id={`${id}-threshold`}
@@ -302,7 +305,7 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
                   autoComplete="off"
                   className="text-right tabular-nums"
                   aria-invalid={fieldState.invalid}
-                  aria-label={`Low stock at, variant ${index + 1}; blank uses the shop's default`}
+                  aria-label={`Warn at, option ${index + 1}; blank uses your usual number`}
                 />
                 <FieldError errors={[fieldState.error]} />
               </div>
@@ -325,10 +328,10 @@ function VariantEditor({ form, index, row, total, colours, trackStock, columns, 
               id={`${id}-active`}
               checked={field.value}
               onCheckedChange={field.onChange}
-              aria-label={`Sell ${name} in the shop`}
+              aria-label={`Sell ${name} on the website`}
             />
             <label htmlFor={`${id}-active`} className="text-sm lg:sr-only">
-              Sold in the shop
+              Shown on website
             </label>
           </div>
         )}
@@ -387,6 +390,8 @@ function VariantMaker({
   onMake: (rows: VariantRow[]) => void;
 }) {
   const id = useId();
+  const [adding, setAdding] = useState(false);
+  useResetOnHide(() => setAdding(false));
   const [sizesText, setSizesText] = useState(() =>
     orderSizes(rows.flatMap((row) => (row.size?.trim() ? [row.size.trim()] : []))).join(", "),
   );
@@ -402,7 +407,7 @@ function VariantMaker({
   const unchanged = result.length === rows.length && result.every((row, index) => row === rows[index]);
   const tooMany = result.length > MAX_VARIANTS;
 
-  const summary = `${result.length} ${result.length === 1 ? "variant" : "variants"}${
+  const summary = `${result.length} ${result.length === 1 ? "item" : "items"}${
     sizes.length && colourIds.length ? `: ${sizes.length} ${sizes.length === 1 ? "size" : "sizes"} × ${colourIds.length} ${colourIds.length === 1 ? "colour" : "colours"}` : ""
   }`;
 
@@ -413,11 +418,11 @@ function VariantMaker({
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-4 rounded-lg border bg-muted/40 p-4">
-      <legend className="sr-only">Make variants from sizes and colours</legend>
+      <legend className="sr-only">Choose sizes and colours</legend>
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
           <label htmlFor={`${id}-sizes`} className="text-sm font-medium">
-            Sizes
+            1. Which sizes do you have?
           </label>
           <Input
             id={`${id}-sizes`}
@@ -429,7 +434,7 @@ function VariantMaker({
             className="bg-background"
           />
           <p className="text-sm text-muted-foreground">
-            Separate them with commas. Letter and number sizes are put in order. Leave empty if sizes do not apply.
+            Put a comma between sizes. Leave empty if this product has no sizes.
           </p>
           {guideSizes.length > 0 && sizes.join(", ") !== orderSizes(guideSizes).join(", ") && (
             <Button
@@ -443,9 +448,9 @@ function VariantMaker({
           )}
         </div>
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Colours</legend>
+          <legend className="mb-2 text-sm font-medium">2. Which colours?</legend>
           {colours.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No colours yet. Add them on the Colours screen.</p>
+            <p className="text-sm text-muted-foreground">No colours yet. Leave this if colour does not matter.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {colours.map((colour) => {
@@ -473,31 +478,48 @@ function VariantMaker({
               })}
             </div>
           )}
+          <Button type="button" variant="outline" className="self-start bg-background" onClick={() => setAdding(true)}>
+            <PlusIcon aria-hidden />
+            Add a colour
+          </Button>
+          <Dialog open={adding} onOpenChange={setAdding}>
+            <DialogContent>
+              {adding && (
+                <ColourForm
+                  colour={null}
+                  onClose={(added) => {
+                    setAdding(false);
+                    if (added) setChosen((now) => [...now, added.id]);
+                  }}
+                />
+              )}
+            </DialogContent>
+          </Dialog>
         </fieldset>
       </div>
       <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {tooMany ? `That makes ${result.length} variants; a product can have at most ${MAX_VARIANTS}.` : `Makes ${summary}.`}
+          {tooMany ? `That makes ${result.length} items; a product can have at most ${MAX_VARIANTS}.` : `3. Press the button to list them: ${summary}.`}
         </p>
         {removed.length > 0 ? (
           <ConfirmButton
             type="button"
             variant="outline"
             disabled={tooMany}
-            title={`Remove ${removed.length} ${removed.length === 1 ? "variant" : "variants"}?`}
+            title={`Remove ${removed.length} ${removed.length === 1 ? "item" : "items"}?`}
             description={`${removed.map((row) => variantName(row, colours)).join(", ")} ${
               removed.length === 1 ? "is" : "are"
             } not in the new sizes and colours, so ${removed.length === 1 ? "it goes" : "they go"} with ${
               removed.length === 1 ? "its" : "their"
             } prices. Nothing is saved until you save the product.`}
-            confirmLabel="Remove and make variants"
+            confirmLabel="Remove and create the list"
             onConfirm={make}
           >
-            Make variants
+            Create the list
           </ConfirmButton>
         ) : (
           <Button type="button" variant="outline" disabled={unchanged || tooMany} onClick={make}>
-            Make variants
+            Create the list
           </Button>
         )}
       </div>
@@ -519,7 +541,7 @@ function FillAll({ rows, onFill }: { rows: VariantRow[]; onFill: (rows: VariantR
     try {
       const pricePaise = rupeesToPaise(price);
       const salePaise = rupeesToPaise(sale);
-      if (pricePaise === null && salePaise === null) return setProblem("Enter a price or a sale price to apply.");
+      if (pricePaise === null && salePaise === null) return setProblem("Enter a price or a sale price first.");
       if (pricePaise !== null && salePaise !== null && salePaise >= pricePaise) {
         return setProblem("The sale price must be lower than the price.");
       }
@@ -559,7 +581,7 @@ function FillAll({ rows, onFill }: { rows: VariantRow[]; onFill: (rows: VariantR
         return { ...row, salePrice: paiseToRupees(discountedPaise(paise, Number(value))) };
       }),
     );
-    if (skipped) setProblem(`${skipped} ${skipped === 1 ? "variant has" : "variants have"} no price, so no sale price was set.`);
+    if (skipped) setProblem(`${skipped} ${skipped === 1 ? "item has" : "items have"} no price, so no sale price was set.`);
     setPercent("");
   };
 
@@ -575,7 +597,7 @@ function FillAll({ rows, onFill }: { rows: VariantRow[]; onFill: (rows: VariantR
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium">Set every variant at once</legend>
+      <legend className="mb-2 text-sm font-medium">Same price for every size and colour</legend>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex w-32 flex-col gap-1.5">
           <label htmlFor={`${id}-price`} className="text-sm text-muted-foreground">
@@ -606,9 +628,11 @@ function FillAll({ rows, onFill }: { rows: VariantRow[]; onFill: (rows: VariantR
           />
         </div>
         <Button type="button" variant="outline" onClick={applyPrices}>
-          Apply to all
+          Use for all
         </Button>
-        <span className="hidden h-8 w-px bg-border sm:block" aria-hidden />
+      </div>
+      <MoreOptions label="Give a discount" hint="Take a percentage off every price">
+        <div className="flex flex-wrap items-end gap-3">
         <div className="flex w-24 flex-col gap-1.5">
           <label htmlFor={`${id}-percent`} className="text-sm text-muted-foreground">
             Discount (%)
@@ -634,8 +658,9 @@ function FillAll({ rows, onFill }: { rows: VariantRow[]; onFill: (rows: VariantR
         >
           Clear sale prices
         </Button>
-      </div>
-      {example && <p className="text-sm text-muted-foreground">For example, {example}.</p>}
+        </div>
+        {example && <p className="text-sm text-muted-foreground">For example, {example}.</p>}
+      </MoreOptions>
       {problem && <FieldError>{problem}</FieldError>}
     </fieldset>
   );

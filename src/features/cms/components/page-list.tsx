@@ -24,14 +24,8 @@ const columns: Column<Page>[] = [
     ),
   },
   {
-    key: "address",
-    header: "Address",
-    hideBelow: "sm",
-    cell: (page) => <span className="font-mono text-xs text-muted-foreground">/{page.slug}</span>,
-  },
-  {
     key: "state",
-    header: "State",
+    header: "On website?",
     cell: (page) => <span className={page.active ? undefined : "text-muted-foreground"}>{state(page)}</span>,
   },
 ];
@@ -42,8 +36,8 @@ export function PageList() {
   return (
     <>
       <PageHeader
-        title="Pages"
-        description="The website has these seven. A page shows only when it is written and switched on."
+        title="Information pages"
+        description="About, contact, returns and other pages. Tap a name to write it. A page shows only when written and switched on."
       />
       <DataTable
         caption="Pages"

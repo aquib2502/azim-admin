@@ -83,19 +83,19 @@ describe("CategoryEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save category" }));
     expect(await screen.findByText("Enter the name")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Name"), "Kurtas");
+    await user.type(screen.getByLabelText("Category name"), "Kurtas");
     await user.type(screen.getByLabelText("Short name"), "Kurtas");
-    await user.type(screen.getByLabelText("Web address"), "thobes");
+    await user.type(screen.getByLabelText("Link on website"), "thobes");
     await user.click(screen.getByRole("button", { name: "Save category" }));
 
-    expect(await screen.findByText("Another category already uses this web address.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Name")).toHaveValue("Kurtas");
+    expect(await screen.findByText("Another category already uses this link.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Category name")).toHaveValue("Kurtas");
     expect(sent).toMatchObject({ name: "Kurtas", slug: "thobes", imageId: null, active: true });
 
     await user.click(screen.getByRole("button", { name: "Save category" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/categories"));
     // Nothing is left behind for the next new category.
-    expect(screen.getByLabelText("Name")).toHaveValue("");
+    expect(screen.getByLabelText("Category name")).toHaveValue("");
   });
 
   it("does not blame the web address for any other conflict", async () => {
@@ -109,12 +109,12 @@ describe("CategoryEditor", () => {
       ),
     );
     const { user } = renderWithStore(<CategoryEditor />);
-    await user.type(screen.getByLabelText("Name"), "Kurtas");
+    await user.type(screen.getByLabelText("Category name"), "Kurtas");
     await user.type(screen.getByLabelText("Short name"), "Kurtas");
     await user.click(screen.getByRole("button", { name: "Save category" }));
 
     expect(await screen.findByText("A related record changed. Reload and try again")).toBeInTheDocument();
-    expect(screen.getByLabelText("Web address")).toHaveAttribute("aria-invalid", "false");
+    expect(screen.getByLabelText("Link on website")).toHaveAttribute("aria-invalid", "false");
   });
 
   it("says so when the category no longer exists", async () => {

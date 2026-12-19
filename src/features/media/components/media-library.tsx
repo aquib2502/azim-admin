@@ -19,7 +19,7 @@ export function MediaLibrary() {
 
   return (
     <>
-      <PageHeader title="Media" description={IMAGE_RULES} actions={<UploadButton upload={upload} />} />
+      <PageHeader title="Photos" description={`All your shop photos. Tap one to change it. ${IMAGE_RULES}`} actions={<UploadButton upload={upload} />} />
       <div className="flex flex-col gap-4">
         <UploadFailures upload={upload} />
         <MediaGrid className="grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">

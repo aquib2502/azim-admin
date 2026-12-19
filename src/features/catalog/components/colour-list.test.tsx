@@ -41,20 +41,20 @@ describe("ColourList", () => {
       }),
     );
     const { user } = renderWithStore(<ColourList />);
-    expect(await screen.findByText("No colours yet. Add one with New colour.")).toBeInTheDocument();
+    expect(await screen.findByText("No colours yet. Add one with Add colour.")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "New colour" }));
+    await user.click(screen.getByRole("button", { name: "Add colour" }));
     await user.type(screen.getByLabelText("Name"), "White");
-    await user.type(screen.getByLabelText("Colour code"), "FFFFFF");
+    await user.type(screen.getByLabelText("Exact shade"), "FFFFFF");
     await user.click(screen.getByRole("button", { name: "Add colour" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(sent).toEqual({ name: "White", hex: "#ffffff" });
-    expect(await screen.findByText("#ffffff")).toBeInTheDocument();
+    expect(await screen.findByText("White")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "New colour" }));
+    await user.click(screen.getByRole("button", { name: "Add colour" }));
     expect(screen.getByLabelText("Name")).toHaveValue("");
-    expect(screen.getByLabelText("Colour code")).toHaveValue("");
+    expect(screen.getByLabelText("Exact shade")).toHaveValue("");
   });
 
   it("puts a duplicate name beside the name", async () => {
@@ -68,9 +68,9 @@ describe("ColourList", () => {
       ),
     );
     const { user } = renderWithStore(<ColourList />);
-    await user.click(await screen.findByRole("button", { name: "New colour" }));
+    await user.click(await screen.findByRole("button", { name: "Add colour" }));
     await user.type(screen.getByLabelText("Name"), "Black");
-    await user.type(screen.getByLabelText("Colour code"), "#111111");
+    await user.type(screen.getByLabelText("Exact shade"), "#111111");
     await user.click(screen.getByRole("button", { name: "Add colour" }));
 
     expect(await screen.findByText("There is already a colour with this name.")).toBeInTheDocument();
@@ -81,11 +81,11 @@ describe("ColourList", () => {
   it("does not send a code that is not a colour", async () => {
     server.use(http.get(api("/admin/colours"), () => HttpResponse.json([])));
     const { user } = renderWithStore(<ColourList />);
-    await user.click(await screen.findByRole("button", { name: "New colour" }));
+    await user.click(await screen.findByRole("button", { name: "Add colour" }));
     await user.type(screen.getByLabelText("Name"), "Sand");
-    await user.type(screen.getByLabelText("Colour code"), "sand");
+    await user.type(screen.getByLabelText("Exact shade"), "sand");
     await user.click(screen.getByRole("button", { name: "Add colour" }));
 
-    expect(await screen.findByText("Use six digits, like #1a2b3c.")).toBeInTheDocument();
+    expect(await screen.findByText("Tap a colour, or type a code like #1a2b3c.")).toBeInTheDocument();
   });
 });

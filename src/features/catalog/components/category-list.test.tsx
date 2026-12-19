@@ -76,7 +76,7 @@ describe("CategoryList", () => {
       }),
     );
     const { user } = renderWithStore(<CategoryList />);
-    const toggle = await screen.findByRole("switch", { name: "Show Caps in the shop" });
+    const toggle = await screen.findByRole("switch", { name: "Show Caps on the website" });
     await user.click(toggle);
 
     await waitFor(() => expect(sent).toEqual({ active: false }));

@@ -20,12 +20,30 @@ import { ColourSwatch } from "./colour-swatch";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter the name").max(100, "Use at most 100 characters"),
-  hex: z.string().refine((text) => normaliseHex(text) !== null, "Use six digits, like #1a2b3c."),
+  hex: z.string().refine((text) => normaliseHex(text) !== null, "Tap a colour, or type a code like #1a2b3c."),
 });
 type Values = z.infer<typeof schema>;
 
-/** The contents of the New colour and Edit colour dialog. Mounted afresh for each opening. */
-export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose: () => void }) {
+/** Common shades, so nobody has to know a colour code. */
+const PRESETS = [
+  ["Black", "#111111"],
+  ["White", "#ffffff"],
+  ["Grey", "#8a8a8a"],
+  ["Cream", "#f3ead3"],
+  ["Beige", "#d8c3a5"],
+  ["Brown", "#6f4a2f"],
+  ["Maroon", "#6d1f2c"],
+  ["Red", "#c62828"],
+  ["Green", "#2e6b3f"],
+  ["Olive", "#6b6b2a"],
+  ["Sky blue", "#8ec5e8"],
+  ["Blue", "#1f4e9c"],
+  ["Navy", "#14233f"],
+  ["Gold", "#c9a227"],
+] as const;
+
+/** The contents of the Add colour and Edit colour dialog. Mounted afresh for each opening. */
+export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose: (added?: Colour) => void }) {
   const id = useId();
   const [create, creating] = useCreateColourMutation();
   const [update, updating] = useUpdateColourMutation();
@@ -42,9 +60,9 @@ export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose
     const input = { name: values.name, hex: normaliseHex(values.hex)! };
     try {
       if (colour) await update({ id: colour.id, changes: input }).unwrap();
-      else await create(input).unwrap();
+      const added = colour ? undefined : await create(input).unwrap();
       toast("Colour saved");
-      onClose();
+      onClose(added);
     } catch (error) {
       // The only unique thing about a colour is its name.
       if (isDuplicate(error)) {
@@ -58,10 +76,39 @@ export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{colour ? "Edit colour" : "New colour"}</DialogTitle>
-        <DialogDescription>Customers see the name and the swatch.</DialogDescription>
+        <DialogTitle>{colour ? "Edit colour" : "Add a colour"}</DialogTitle>
+        <DialogDescription>Tap a colour below, or make your own. Customers see it with its name.</DialogDescription>
       </DialogHeader>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {/* This dialog opens from inside the product form too: its submit must not save the product. */}
+      <form
+        onSubmit={(event) => {
+          event.stopPropagation();
+          void submit(event);
+        }}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        <div role="group" aria-label="Common colours" className="flex flex-wrap gap-2">
+          {PRESETS.map(([name, hex]) => (
+            <button
+              key={name}
+              type="button"
+              title={name}
+              aria-label={name}
+              aria-pressed={typed === hex}
+              onClick={() => {
+                form.setValue("hex", hex, { shouldValidate: true });
+                // A name typed by hand is kept; one filled from a swatch follows the swatch.
+                const current = form.getValues("name").trim();
+                if (current === "" || PRESETS.some(([preset]) => preset === current)) {
+                  form.setValue("name", name, { shouldValidate: true });
+                }
+              }}
+              className="size-10 rounded-lg border border-input outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:ring-3 aria-pressed:ring-primary"
+              style={{ backgroundColor: hex }}
+            />
+          ))}
+        </div>
         <FieldGroup className="gap-4">
           <Controller
             name="name"
@@ -79,7 +126,7 @@ export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${id}-hex`}>Colour code</FieldLabel>
+                <FieldLabel htmlFor={`${id}-hex`}>Exact shade</FieldLabel>
                 <div className="flex items-center gap-2">
                   {/* The swatch is the button for the device's own colour chooser, laid over it. */}
                   <span className="relative size-10 shrink-0 md:size-8">
@@ -107,7 +154,7 @@ export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose
                     aria-invalid={fieldState.invalid}
                   />
                 </div>
-                <FieldDescription>Tap the square to pick, or type the code.</FieldDescription>
+                <FieldDescription>Only if none of the colours above match: tap the square to choose.</FieldDescription>
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
@@ -115,7 +162,7 @@ export function ColourForm({ colour, onClose }: { colour: Colour | null; onClose
         </FieldGroup>
         {formError && <FormAlert>{formError}</FormAlert>}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={() => onClose()}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving} aria-busy={saving}>

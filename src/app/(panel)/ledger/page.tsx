@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ContentSkeleton } from "@/components/layout/content-skeleton";
 import { LedgerScreen } from "@/features/inventory/components/ledger-screen";
 
-export const metadata: Metadata = { title: "Ledger" };
+export const metadata: Metadata = { title: "Stock history" };
 
 export default function LedgerPage() {
   return (

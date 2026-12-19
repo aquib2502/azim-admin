@@ -45,8 +45,8 @@ describe("StockDialog", () => {
     await user.type(screen.getByLabelText("How many to add"), "3");
     expect(preview()).toHaveTextContent("Current 5 → New 8");
     expect(screen.getByRole("button", { name: "Add 3" })).toBeEnabled();
-    const options = within(screen.getByLabelText("Reason")).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["Received", "Opening stock", "Correction"]);
+    const options = within(screen.getByLabelText("Why?")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["New stock arrived", "First count", "Fixing a mistake"]);
   });
 
   it.each([
@@ -55,7 +55,7 @@ describe("StockDialog", () => {
   ] as const)("offers only the %s reasons", async (mode, values) => {
     backend(thobe);
     renderWithStore(<StockDialog variant={thobe} mode={mode} onClose={() => {}} />);
-    const options = within(screen.getByLabelText("Reason")).getAllByRole("option") as HTMLOptionElement[];
+    const options = within(screen.getByLabelText("Why?")).getAllByRole("option") as HTMLOptionElement[];
     expect(options.map((option) => option.value)).toEqual(values);
   });
 
@@ -140,7 +140,7 @@ describe("StockDialog", () => {
 
     expect(await screen.findByText(/may or may not have been saved/)).toBeInTheDocument();
     expect(screen.getByLabelText("How many to add")).toBeDisabled();
-    expect(screen.getByLabelText("Reason")).toBeDisabled();
+    expect(screen.getByLabelText("Why?")).toBeDisabled();
     await waitFor(() => expect(preview()).toHaveTextContent("The stock reads 5 now."));
     // The lost request did go in: the stock reads 8 now, and trying again must still be possible.
     server_.row.stockOnHand = 8;
@@ -224,7 +224,7 @@ describe("StockDialog", () => {
     const onClose = vi.fn();
     const { user } = renderWithStore(<StockDialog variant={thobe} mode="set" onClose={onClose} />);
     await ready();
-    await user.type(screen.getByLabelText("New quantity"), typed);
+    await user.type(screen.getByLabelText("How many there really are"), typed);
     server_.row.stockOnHand = 8;
 
     await user.click(screen.getByRole("button", { name: button }));
@@ -242,7 +242,7 @@ describe("StockDialog", () => {
     const server_ = backend(thobe);
     const { user } = renderWithStore(<StockDialog variant={thobe} mode="set" onClose={() => {}} />);
     await ready();
-    await user.type(screen.getByLabelText("New quantity"), "5");
+    await user.type(screen.getByLabelText("How many there really are"), "5");
 
     await user.click(screen.getByRole("button", { name: "Set to 5" }));
 
@@ -323,7 +323,7 @@ describe("StockDialog", () => {
     return { ...view, hide };
   };
 
-  const WARNING = "Thobe, M / White: the stock change may or may not have been saved. Check the ledger before entering it again.";
+  const WARNING = "Thobe, M / White: the stock change may or may not have been saved. Check Stock history before entering it again.";
 
   it("still warns when its screen is left after a lost answer", async () => {
     const warned = vi.spyOn(toast, "error");

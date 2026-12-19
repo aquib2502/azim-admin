@@ -6,6 +6,7 @@ import { AppSidebar } from "./app-sidebar";
 import { AuthGate } from "./auth-gate";
 import { LeaveGuardProvider } from "./leave-guard";
 import { ReauthDialog } from "./reauth-dialog";
+import { SectionTabs } from "./section-tabs";
 import { Wordmark } from "./wordmark";
 
 /**
@@ -25,7 +26,10 @@ export function PanelShell({ defaultOpen, children }: { defaultOpen: boolean; ch
             <Wordmark className="md:hidden" />
           </header>
           <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 md:px-6 md:py-6">
-            <AuthGate>{children}</AuthGate>
+            <AuthGate>
+              <SectionTabs />
+              {children}
+            </AuthGate>
           </div>
           <ReauthDialog />
         </SidebarInset>

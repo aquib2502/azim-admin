@@ -60,7 +60,7 @@ function Level({ row }: { row: InventoryRow }) {
           Sold out
         </span>
       ) : (
-        <span className="text-xs text-muted-foreground">{row.state === "untracked" ? "Not tracked" : "In stock"}</span>
+        <span className="text-xs text-muted-foreground">{row.state === "untracked" ? "Not counted" : "In stock"}</span>
       )}
     </span>
   );
@@ -147,7 +147,7 @@ export function InventoryList() {
     <Switch
       className="align-middle"
       checked={row.variantActive}
-      aria-label={`Sell ${rowName(row)} in the shop`}
+      aria-label={`Sell ${rowName(row)} on the website`}
       disabled={switching.has(row.variantId)}
       onCheckedChange={(active) => void toggle(row, active)}
     />
@@ -182,8 +182,8 @@ export function InventoryList() {
         ) : (
           <StartTrackingDialog
             product={{ id: row.productId }}
-            triggerLabel="Start tracking"
-            triggerName={`Start tracking stock for ${name}`}
+            triggerLabel="Start counting"
+            triggerName={`Start counting stock for ${name}`}
           />
         )}
         <DropdownMenu modal={false}>
@@ -196,14 +196,14 @@ export function InventoryList() {
             {row.trackStock && (
               <>
                 <DropdownMenuItem disabled={held} onSelect={() => open(row, { kind: "stock", mode: "set" })}>
-                  Set quantity
+                  Correct the count
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => open(row, { kind: "threshold" })}>Low stock level</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => open(row, { kind: "threshold" })}>Low stock warning</DropdownMenuItem>
                 <DropdownMenuSeparator className="min-h-0!" />
               </>
             )}
             <DropdownMenuItem asChild>
-              <Link href={`/ledger?variantId=${row.variantId}`}>History of this variant</Link>
+              <Link href={`/ledger?variantId=${row.variantId}`}>History of this item</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href={`/ledger?productId=${row.productId}`}>History of the whole product</Link>
@@ -224,7 +224,7 @@ export function InventoryList() {
       {!row.productActive && (
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <EyeOffIcon className="size-3" aria-hidden />
-          Product not in shop
+          Product hidden from website
         </span>
       )}
     </span>
@@ -247,7 +247,7 @@ export function InventoryList() {
           {actions(row)}
           <span className="flex min-h-8 items-center gap-2 text-xs text-muted-foreground">
             {shopSwitch(row)}
-            {row.variantActive ? "Variant on" : "Variant off"}
+            {row.variantActive ? "On website" : "Hidden"}
           </span>
         </span>
       ),
@@ -263,18 +263,18 @@ export function InventoryList() {
       cell: (row) => <span className="text-muted-foreground">{row.categoryName}</span>,
     },
     { key: "stock", header: "Stock", align: "right", cell: (row) => <Level row={row} /> },
-    { key: "shop", header: "In shop", cell: shopSwitch },
+    { key: "shop", header: "On website", cell: shopSwitch },
     { key: "actions", header: <span className="sr-only">Stock actions</span>, align: "right", cell: actions },
   ];
 
   return (
     <>
-      <PageHeader title="Inventory" description="Every change to a count is kept in the ledger." />
+      <PageHeader title="Stock" description="How many you have of each item. Press Add when new stock arrives and Remove when something is sold." />
       <div className="flex flex-col gap-3">
         <div role="search" className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_12rem_10rem_10rem]">
           <div className="relative">
             <label htmlFor={`${id}-q`} className="sr-only">
-              Search by title or SKU
+              Search by name or item code
             </label>
             <SearchIcon
               aria-hidden
@@ -285,7 +285,7 @@ export function InventoryList() {
               type="search"
               value={box.text}
               onChange={(event) => setBox({ q, text: event.target.value })}
-              placeholder="Title or SKU"
+              placeholder="Search by name"
               className="pl-8"
               autoComplete="off"
               maxLength={200}
@@ -320,25 +320,25 @@ export function InventoryList() {
               <option value="in_stock">In stock</option>
               <option value="low">Low stock</option>
               <option value="sold_out">Sold out</option>
-              <option value="untracked">Not tracked</option>
+              <option value="untracked">Not counted</option>
             </NativeSelect>
             <label className="sr-only" htmlFor={`${id}-shown`}>
-              Variant in the shop
+              On the website
             </label>
             <NativeSelect
               id={`${id}-shown`}
               value={shown}
               onChange={(event) => filter({ shown: event.target.value as InventoryFilters["shown"] })}
             >
-              <option value="all">On or off</option>
-              <option value="true">Switched on</option>
-              <option value="false">Switched off</option>
+              <option value="all">Shown or hidden</option>
+              <option value="true">On the website</option>
+              <option value="false">Hidden</option>
             </NativeSelect>
           </div>
         </div>
         {failure && <FormAlert>{failure}</FormAlert>}
         <DataTable
-          caption="Stock by variant"
+          caption="Stock by item"
           columns={isMobile ? phoneColumns : deskColumns}
           data={inventory.data?.items}
           getRowId={(row) => row.variantId}
@@ -353,7 +353,7 @@ export function InventoryList() {
           emptyMessage={
             filtered
               ? "Nothing matches this search or these filters."
-              : "No products yet. Add one with New product on the Products screen."
+              : "No products yet. Add one with Add product on the Products screen."
           }
         />
       </div>

@@ -40,7 +40,7 @@ function NewProduct() {
   return (
     <>
       <BackLink />
-      <PageHeader title="New product" />
+      <PageHeader title="Add a product" />
       <ProductForm />
     </>
   );
@@ -89,7 +89,7 @@ function EditProduct({ id }: { id: Id }) {
           <ConfirmButton
             className="text-destructive hover:text-destructive"
             title={`Delete the product ${product.title}?`}
-            description="It cannot be brought back. A product with stock history cannot be deleted; switch off “Show in the shop” to hide it."
+            description="It cannot be brought back. A product with stock history cannot be deleted; switch off “Show on my website” to hide it."
             onConfirm={async () => {
               await remove(product.id).unwrap();
               toast("Product deleted");

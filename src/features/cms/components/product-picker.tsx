@@ -29,7 +29,7 @@ import { ChosenList, ChosenRow, Note, OrderButtons } from "./chosen-list";
 /** Why the website leaves a product out, as the API decides it; null when it is shown. */
 function hiddenReason(product: Product, categories: Category[] | undefined): string | null {
   if (!product.active) return "Hidden on the website: switched off";
-  if (!product.variants.some((variant) => variant.active)) return "Hidden on the website: no variant is on sale";
+  if (!product.variants.some((variant) => variant.active)) return "Hidden on the website: no size or colour is on sale";
   if (categories?.find((category) => category.id === product.categoryId)?.active === false) {
     return "Hidden on the website: its category is switched off";
   }
@@ -167,7 +167,7 @@ function SearchProducts({ value, max, categories, onAdd }: SearchProps) {
       </DialogHeader>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-search`} className="text-sm font-medium">
-          Search by name or SKU
+          Search by name or item code
         </label>
         <Input
           id={`${id}-search`}

@@ -57,14 +57,14 @@ export function StockTracking({ product, unsavedVariants, onChanged }: StockTrac
     return (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm">
-          Stock is counted for this product. Change it on the Inventory screen; every change is kept in the ledger.
+          You are counting stock for this product. Add or remove pieces on the Stock screen.
         </p>
         <ConfirmButton
           type="button"
           tone="default"
           variant="outline"
           title={`Stop counting stock for ${product.title}?`}
-          description="The shop stops showing whether it is in stock, and stock can no longer be added or removed. The counts and the ledger are kept, and counting can start again later."
+          description="The website stops showing whether it is in stock, and you can no longer add or remove pieces. The counts and history are kept, and you can start again later."
           confirmLabel="Stop counting"
           onConfirm={async () => {
             await setTracking({ id: product.id, enabled: false, openings: [] }).unwrap();
@@ -81,7 +81,7 @@ export function StockTracking({ product, unsavedVariants, onChanged }: StockTrac
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <p className="text-sm">
-        Stock is not counted. The shop shows this product as available, without a quantity.
+        You are not counting stock for this. The website shows it as available, without a number.
       </p>
       <StartTrackingDialog product={product} unsavedVariants={unsavedVariants} onChanged={onChanged} />
     </div>
@@ -138,7 +138,7 @@ export function StartTrackingDialog({
   const start = async () => {
     if (!variants || busy) return;
     if (variants.some((variant) => invalid(quantities[variant.id] ?? ""))) {
-      setFailure(`Enter a whole number from 0 to ${MAX_OPENING.toLocaleString("en-IN")} for every variant.`);
+      setFailure(`Enter a whole number from 0 to ${MAX_OPENING.toLocaleString("en-IN")} for every item.`);
       return;
     }
     setBusy(true);
@@ -154,7 +154,7 @@ export function StartTrackingDialog({
       setOpen(false);
     } catch (error) {
       if (apiErrorOf(error)?.fields?.openings || Object.keys(apiErrorOf(error)?.fields ?? {}).some((key) => key.startsWith("openings."))) {
-        await load("The product's variants changed while this was open. Check the list below and try again.");
+        await load("The product's sizes or colours changed while this was open. Check the list below and try again.");
       } else {
         setFailure(errorMessage(error));
       }
@@ -181,13 +181,13 @@ export function StartTrackingDialog({
         <DialogHeader>
           <DialogTitle>Start counting stock</DialogTitle>
           <DialogDescription>
-            How many of each are in the shop now? Each figure is recorded in the ledger as the opening stock.
+            How many of each are in the shop right now? This is saved as your first count.
           </DialogDescription>
         </DialogHeader>
         {unsavedVariants && (
           <FormAlert tone="warning">
-            Variants you have added or removed but not saved are not listed. Variants added later start at 0; add their
-            stock on the Inventory screen.
+            Sizes and colours you have added or removed but not saved are not listed. New ones start at 0; add their
+            stock on the Stock screen.
           </FormAlert>
         )}
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
@@ -207,7 +207,7 @@ export function StartTrackingDialog({
                       <span className="truncate text-sm font-medium">{label(variant)}</span>
                       <span className="truncate font-mono text-xs text-muted-foreground">
                         {variant.sku}
-                        {!variant.active && " · not in the shop"}
+                        {!variant.active && " · hidden"}
                       </span>
                     </label>
                     <Input

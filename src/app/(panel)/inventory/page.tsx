@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ContentSkeleton } from "@/components/layout/content-skeleton";
 import { InventoryList } from "@/features/inventory/components/inventory-list";
 
-export const metadata: Metadata = { title: "Inventory" };
+export const metadata: Metadata = { title: "Stock" };
 
 export default function InventoryPage() {
   return (

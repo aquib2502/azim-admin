@@ -300,7 +300,7 @@ export const productSchema = z
         context.addIssue({
           code: "custom",
           path: ["variants", index, "size"],
-          message: "Another variant already has this size and colour",
+          message: "This size and colour is already listed",
         });
       }
       seen.add(key);

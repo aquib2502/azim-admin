@@ -8,7 +8,7 @@ import { makeStore } from "@/store";
 import { sessionStarted } from "@/store/auth-slice";
 import { api, server } from "@/test/server";
 import { cmsApi } from "../api";
-import { EditSection, NewSection } from "./section-screen";
+import { EditSection } from "./section-screen";
 
 const router = { push: vi.fn(), replace: vi.fn(), bfcacheId: "1" };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -73,28 +73,4 @@ describe("section screens kept alive", () => {
     expect(screen.getByLabelText("Heading")).toHaveValue("Newer");
   });
 
-  it("does not move the admin when a new section's save ends after they left", async () => {
-    const idle = () => {};
-    let release: () => void = idle;
-    server.use(
-      http.post(api("/admin/sections"), async () => {
-        await new Promise<void>((resolve) => (release = resolve));
-        return HttpResponse.json(section, { status: 201 });
-      }),
-    );
-    const user = userEvent.setup();
-    const screenOf = mount(<NewSection type="recommend_teaser" />);
-    await user.type(screen.getByLabelText("Heading"), "New one");
-    await user.click(screen.getByRole("button", { name: "Save section" }));
-    screenOf.show("hidden");
-    await waitFor(() => expect(release).not.toBe(idle));
-    await act(async () => {
-      release();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    });
-    expect(router.replace).not.toHaveBeenCalled();
-    // Back returns to this screen: it must not still hold the section that was just saved.
-    screenOf.show("visible");
-    expect(screen.getByLabelText("Heading")).toHaveValue("");
-  });
 });

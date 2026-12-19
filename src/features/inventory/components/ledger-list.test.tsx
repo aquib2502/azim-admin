@@ -18,7 +18,7 @@ function backend() {
   return queries;
 }
 
-const csv = () => screen.getByRole("link", { name: "Download CSV" });
+const csv = () => screen.getByRole("link", { name: "Download for Excel" });
 
 describe("LedgerList", () => {
   it("shows each change in India time with its sign and balance", async () => {
@@ -26,7 +26,7 @@ describe("LedgerList", () => {
     renderWithStore(<LedgerList />);
     const link = await screen.findByRole("link", { name: "Thobe" });
     const text = link.closest("tr")!.textContent!;
-    for (const part of ["M / White", "10 Dec 2026", "Removed", "−7", "3", "Counter sale", "owner@example.com"]) {
+    for (const part of ["M / White", "10 Dec 2026", "Sold or taken out", "−7", "3", "Counter sale", "owner@example.com"]) {
       expect(text).toContain(part);
     }
     expect(link).toHaveAttribute("href", "/ledger?variantId=v1");
@@ -40,7 +40,7 @@ describe("LedgerList", () => {
 
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(queries.at(-1)).toContain("page=2"));
-    await user.selectOptions(screen.getByLabelText("Reason"), "Damaged");
+    await user.selectOptions(screen.getByLabelText("Why"), "Damaged");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-01" } });
 
     await waitFor(() => expect(queries.at(-1)).toContain("from=2026-12-01"));
@@ -60,7 +60,7 @@ describe("LedgerList", () => {
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-01" } });
 
     expect(screen.getByText("This is before the From date.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Download CSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download for Excel" })).not.toBeInTheDocument();
     expect(queries).toHaveLength(asked);
   });
 

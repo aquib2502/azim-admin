@@ -74,7 +74,7 @@ export function ThresholdDialog({ variant, onClose }: { variant: InventoryRow; o
         productId: variant.productId,
         changes: { lowStockThreshold: next === "" ? null : Number(next) },
       }).unwrap();
-      toast(`Low stock level saved for ${rowName(variant)}`);
+      toast(`Low stock warning saved for ${rowName(variant)}`);
       onClose();
     } catch (error) {
       const message = apiErrorOf(error)?.fields?.lowStockThreshold;
@@ -87,15 +87,15 @@ export function ThresholdDialog({ variant, onClose }: { variant: InventoryRow; o
     <Dialog open onOpenChange={(open) => !open && !saving.isLoading && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader className="pr-8">
-          <DialogTitle>Low stock level</DialogTitle>
+          <DialogTitle>Low stock warning</DialogTitle>
           <DialogDescription>
             <span className="font-medium break-words text-foreground">{rowName(variant)}</span>
-            <span className="block">It is marked low at {variant.threshold} or fewer now.</span>
+            <span className="block">You are warned when {variant.threshold} or fewer are left.</span>
           </DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={submit} className="flex flex-col gap-4">
           <Field data-invalid={fieldError !== null}>
-            <FieldLabel htmlFor={`${id}-level`}>Warn at this many or fewer</FieldLabel>
+            <FieldLabel htmlFor={`${id}-level`}>Warn me when this many are left</FieldLabel>
             {saved === null ? (
               <Input id={`${id}-level`} disabled value="" placeholder={failure ? "" : "Reading…"} readOnly />
             ) : (
@@ -109,7 +109,7 @@ export function ThresholdDialog({ variant, onClose }: { variant: InventoryRow; o
                 aria-invalid={fieldError !== null}
               />
             )}
-            <FieldDescription>Leave it empty to use the shop&apos;s standard level.</FieldDescription>
+            <FieldDescription>Leave it empty to use your usual number from Settings.</FieldDescription>
             {fieldError && <FieldError>{fieldError}</FieldError>}
           </Field>
           {failure && <FormAlert>{failure}</FormAlert>}
@@ -130,7 +130,7 @@ export function ThresholdDialog({ variant, onClose }: { variant: InventoryRow; o
             ) : (
               <Button type="submit" disabled={saved === null || saving.isLoading} aria-busy={saving.isLoading}>
                 {saving.isLoading && <Loader2Icon className="animate-spin" aria-hidden />}
-                Save level
+                Save warning
               </Button>
             )}
           </DialogFooter>

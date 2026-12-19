@@ -41,38 +41,57 @@ const Track = ({ value, max, className }: { value: number; max: number; classNam
 /** "11 Nov to 10 Dec": the days the figures on screen are for, even while others load. */
 const period = ({ daily }: Analytics) => `${dayLabel(daily[0].date)} to ${dayLabel(daily[daily.length - 1].date)}`;
 
+/** The answer before the detail: three big numbers. */
+function Totals({ data }: { data: Analytics }) {
+  const { added, removed } = totals(data.daily);
+  return (
+    <dl className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-3">
+      {[
+        ["Pieces that came in", `+${count(added)}`],
+        ["Pieces that went out", `−${count(removed)}`],
+        ["Your stock is", added === removed ? "Unchanged" : `${added > removed ? "Up" : "Down"} by ${count(Math.abs(added - removed))}`],
+      ].map(([label, figure]) => (
+        <div key={label} className="bg-background p-4">
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="text-3xl font-semibold tracking-tight">{figure}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Flow({ data }: { data: Analytics }) {
   const { unit, rows } = buckets(data.daily);
   const sum = totals(data.daily);
   return (
     <Panel
-      title={`Added and removed, by ${unit}`}
-      note={`${plural(sum.added, "unit", "units")} added and ${count(sum.removed)} removed, ${period(data)}.`}
+      title={`Stock in and out, ${unit} by ${unit}`}
+      note={`${plural(sum.added, "piece", "pieces")} came in and ${count(sum.removed)} went out, ${period(data)}.`}
     >
       <div className="flex flex-col gap-3 p-4">
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Key className={SOLID}>Added, above the line</Key>
-          <Key className={HATCHED}>Removed, below the line</Key>
+          <Key className={SOLID}>Came in</Key>
+          <Key className={HATCHED}>Went out</Key>
         </p>
         <FlowChart rows={rows} />
       </div>
       <details className="border-t text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 font-medium md:min-h-10">
-          Show these figures as a table
+          Show these numbers as a table
         </summary>
         <div className="max-h-80 overflow-y-auto border-t">
           <table className="w-full">
-            <caption className="sr-only">Units added and removed, by {unit}</caption>
+            <caption className="sr-only">Pieces that came in and went out, by {unit}</caption>
             <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-4 py-2 text-left font-medium">
                   {unit === "day" ? "Day" : "Week"}
                 </th>
                 <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Added
+                  Came in
                 </th>
                 <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Removed
+                  Went out
                 </th>
               </tr>
             </thead>
@@ -98,7 +117,7 @@ function ByReason({ rows }: { rows: Analytics["byReason"] }) {
   const sorted = [...rows].sort((a, b) => b.units - a.units);
   const max = Math.max(1, ...sorted.map((row) => row.units));
   return (
-    <Panel title="By reason" note="Units moved, whether added or removed.">
+    <Panel title="Why did stock change?" note="Number of pieces for each reason.">
       <ul className="flex flex-col gap-3 p-4 text-sm">
         {sorted.map((row) => (
           <li key={row.reason} className="flex flex-col gap-1">
@@ -126,13 +145,13 @@ function ByCategory({ rows }: { rows: Analytics["byCategory"] }) {
     </span>
   );
   return (
-    <Panel title="By category" note="Units added and removed.">
+    <Panel title="Which categories moved?" note="Pieces that came in and went out.">
       <ul className="divide-y text-sm">
         {rows.map((row) => (
           <li key={row.categoryName} className="flex flex-col gap-1 px-4 py-3">
             <span className="font-medium break-words">{row.categoryName}</span>
-            {line("Added", row.added, SOLID)}
-            {line("Removed", row.removed, HATCHED)}
+            {line("Came in", row.added, SOLID)}
+            {line("Went out", row.removed, HATCHED)}
           </li>
         ))}
       </ul>
@@ -175,9 +194,9 @@ function Report({ data }: { data: Analytics }) {
   const moved = data.byReason.length > 0;
   const still = (
     <Items
-      title="Not moved"
-      note="Tracked items with stock that did not change. Up to 20, most stock first."
-      empty="Every tracked item with stock changed in this period."
+      title="Sitting on the shelf"
+      note="In stock, but nothing came in or went out."
+      empty="Every item you count changed in these days."
       rows={data.notMoved.map((row) => ({
         variantId: row.variantId,
         label: row.label,
@@ -189,9 +208,9 @@ function Report({ data }: { data: Analytics }) {
     return (
       <>
         <div className="rounded-lg border px-4 py-10 text-center text-sm text-muted-foreground">
-          <p>No stock changes from {period(data)}. Changes appear when tracked stock is added or removed.</p>
+          <p>Nothing came in or went out from {period(data)}. It shows here when you add or remove stock.</p>
           <Button variant="outline" asChild className="mt-4">
-            <Link href={inventoryHref({})}>Open inventory</Link>
+            <Link href={inventoryHref({})}>Open the Stock screen</Link>
           </Button>
         </div>
         {data.notMoved.length > 0 && still}
@@ -200,24 +219,25 @@ function Report({ data }: { data: Analytics }) {
   }
   return (
     <>
+      <Totals data={data} />
       <Flow data={data} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <ByReason rows={data.byReason} />
         <ByCategory rows={data.byCategory} />
         <Items
-          title="Most moved"
-          note="Units added and removed together. Up to 10."
+          title="Busiest items"
+          note="Most pieces in and out."
           empty="Nothing moved in this period."
           rows={data.mostMoved.map((row) => ({
             variantId: row.variantId,
             label: row.label,
-            figure: plural(row.units, "unit", "units"),
+            figure: plural(row.units, "piece", "pieces"),
           }))}
         />
         {still}
       </div>
       <p className="text-sm text-muted-foreground">
-        Opening counts and corrections are included. Names and categories are as they are now.
+        First counts and mistake fixes are included in these numbers. This is stock only, not orders or money.
       </p>
     </>
   );
@@ -241,10 +261,10 @@ export function AnalyticsScreen() {
   return (
     <>
       <PageHeader
-        title="Analytics"
-        description="Every stock change, by India days. Only “Not moved” is limited to tracked items."
+        title="Reports"
+        description="What came into your shop and what went out, over the days you choose."
         actions={
-          <div role="group" aria-label="Period" className="flex gap-2">
+          <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
             {PRESETS.map((preset) => (
               <Button
                 key={preset}
@@ -252,7 +272,7 @@ export function AnalyticsScreen() {
                 aria-pressed={preset === days}
                 onClick={() => setDays(preset)}
               >
-                {preset} days
+                Last {preset} days
               </Button>
             ))}
           </div>

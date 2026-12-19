@@ -15,11 +15,11 @@ export const REASONS: Record<StockMode, MovementReason[]> = {
 };
 
 export const REASON_LABELS: Record<MovementReason, string> = {
-  opening: "Opening stock",
-  received: "Received",
-  removed: "Removed",
+  opening: "First count",
+  received: "New stock arrived",
+  removed: "Sold or taken out",
   damaged: "Damaged",
-  correction: "Correction",
+  correction: "Fixing a mistake",
 };
 
 export function parseQuantity(mode: StockMode, text: string): { quantity: number } | { error: string } {

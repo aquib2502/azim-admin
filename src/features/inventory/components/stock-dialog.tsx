@@ -40,7 +40,7 @@ import {
 const COPY: Record<StockMode, { title: string; quantity: string; submit: (quantity: number) => string }> = {
   add: { title: "Add stock", quantity: "How many to add", submit: (n) => `Add ${n}` },
   remove: { title: "Remove stock", quantity: "How many to remove", submit: (n) => `Remove ${n}` },
-  set: { title: "Set quantity", quantity: "New quantity", submit: (n) => `Set to ${n}` },
+  set: { title: "Correct the count", quantity: "How many there really are", submit: (n) => `Set to ${n}` },
 };
 
 const done: Record<StockMode, (quantity: number, name: string) => string> = {
@@ -61,7 +61,7 @@ const schema = (mode: StockMode) =>
 type Values = { quantity: string; reason: string; note: string };
 
 const mayHaveSaved = (name: string) =>
-  `${name}: the stock change may or may not have been saved. Check the ledger before entering it again.`;
+  `${name}: the stock change may or may not have been saved. Check Stock history before entering it again.`;
 
 export type StockDialogProps = {
   variant: InventoryRow;
@@ -254,9 +254,9 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
   const unavailable = stock.error
     ? errorMessage(stock.error)
     : row === null
-      ? "This variant is no longer there. Close this and look at the list again."
+      ? "This item is no longer there. Close this and look at the list again."
       : row && !row.trackStock
-        ? "Stock is no longer tracked for this product."
+        ? "Stock is no longer counted for this product."
         : null;
 
   return (
@@ -334,7 +334,7 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
                 control={form.control}
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
+                    <FieldLabel htmlFor={`${id}-reason`}>Why?</FieldLabel>
                     <NativeSelect {...field} id={`${id}-reason`} aria-invalid={fieldState.invalid}>
                       {REASONS[mode].map((reason) => (
                         <option key={reason} value={reason}>
@@ -369,12 +369,12 @@ export function StockDialog({ variant, mode, onClose, onSaving }: StockDialogPro
           {unsure && (
             <FormAlert tone="warning">
               No answer came back, so this may or may not have been saved. Try again: it will not be counted twice. If you
-              close this instead, check the ledger before entering it again.
+              close this instead, check Stock history before entering it again.
             </FormAlert>
           )}
           {failure && <FormAlert>{failure}</FormAlert>}
           {!failure && !unsure && (
-            <p className="text-xs text-muted-foreground">This goes in the ledger and cannot be erased.</p>
+            <p className="text-xs text-muted-foreground">This is kept in Stock history and cannot be erased.</p>
           )}
 
           <DialogFooter>

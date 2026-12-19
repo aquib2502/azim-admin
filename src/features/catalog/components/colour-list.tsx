@@ -35,7 +35,6 @@ export function ColourList() {
         </span>
       ),
     },
-    { key: "hex", header: "Code", cell: (colour) => <span className="font-mono text-xs">{colour.hex}</span> },
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
@@ -43,12 +42,13 @@ export function ColourList() {
       className: "w-px",
       cell: (colour) => (
         <span className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon" aria-label={`Edit ${colour.name}`} onClick={() => setEditing(colour)}>
+          <Button variant="outline" aria-label={`Edit ${colour.name}`} onClick={() => setEditing(colour)}>
             <PencilIcon aria-hidden />
+            Edit
           </Button>
           <ConfirmButton
             variant="ghost"
-            size="icon"
+            className="text-destructive hover:text-destructive"
             aria-label={`Delete ${colour.name}`}
             title={`Delete the colour ${colour.name}?`}
             description="Pictures marked with this colour stay, without it. A colour used by a product cannot be deleted."
@@ -58,6 +58,7 @@ export function ColourList() {
             }}
           >
             <Trash2Icon aria-hidden />
+            Delete
           </ConfirmButton>
         </span>
       ),
@@ -68,11 +69,11 @@ export function ColourList() {
     <>
       <PageHeader
         title="Colours"
-        description="Used for product options and to match pictures to them."
+        description="The colours your products come in. Add each one once, then pick it on any product."
         actions={
           <Button onClick={() => setEditing("new")}>
             <PlusIcon aria-hidden />
-            New colour
+            Add colour
           </Button>
         }
       />
@@ -88,7 +89,7 @@ export function ColourList() {
         isLoading={isLoading}
         error={error}
         onRetry={refetch}
-        emptyMessage="No colours yet. Add one with New colour."
+        emptyMessage="No colours yet. Add one with Add colour."
       />
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>

@@ -61,12 +61,32 @@ no weight above 600.
 - Controls are 32 px tall on desktop and 40 px on phones (`h-10 md:h-8`, already in Button/Input).
   Keep at least 8 px between tap targets.
 
+## Plain words
+
+The owner is not a technical person. Screens use everyday words, whatever the code calls things:
+
+| In code | On screen |
+|---|---|
+| variant | item, or "size and colour" |
+| ledger | Stock history |
+| tracked / untracked | counted / not counted |
+| media | Photos |
+| slug | Link on website |
+| dashboard / analytics | Today (now) / Reports (over time) |
+| removed (reason) | Sold or taken out |
+
+Settings most people never change (link, short name, search words, size chart, discount) sit in
+`MoreOptions`, which opens by itself when a field inside has an error.
+
 ## Navigation
 
-`src/components/layout/nav.ts` lists every screen. A route must exist before it is added there.
-The active item gets the darker grey fill and dark icon; the rest are muted. Log out sits apart in
-the sidebar footer, under the account email. Never navigate away to handle an expired session:
+`src/components/layout/nav.ts` lists six sections, each with a few words under it. Related screens
+are tabs (`SectionTabs`), not extra sidebar items. A route must exist before it is added there.
+Log out sits apart in the sidebar footer. Never navigate away to handle an expired session:
 ReauthDialog opens over the page.
+
+Buttons are the same everywhere: "Add …" at the top of a list; "Edit" and "Delete", in words, on
+each row.
 
 ## Tables (`DataTable`)
 
@@ -175,22 +195,18 @@ A ledger row cannot be erased, so every change to stock (`StockDialog`) works th
 On phones the inventory is one block per variant (figure top right, buttons under the name), not
 a table with columns.
 
-## Dashboard and analytics
+## Today and Reports
 
-Stock only: there are no sales or revenue figures anywhere.
+Stock only: there are no order, sales, revenue or visitor figures, because none are recorded. Today
+says so in words.
 
-- Figures sit together in one ruled block divided by hairlines, never as separate icon cards. The
-  stock value is the one large figure; units without a price are always stated beside it, and "No
-  prices yet" replaces a ₹0 that would mislead.
-- Every block says what it covers: stock figures are for tracked items, product and variant counts
-  are for everything on sale.
-- While nothing is tracked, the dashboard shows the way to start instead of zeros.
-- Fixed top-ten lists are plain ruled lists with a link along the foot to the full, filtered screen.
-- Charts are grey. "Added" is solid and rises from the line; "removed" is hatched (`hatched`) and
-  hangs below it. Always a legend or a direct label, one axis, no animation, and the same figures as
-  a table. Beyond 31 days the bars are weeks.
-- Filtering a list may be kept in its address (`replaceState`), as inventory does, so other screens
-  can link to it.
+- Today answers "what do I have now": four big actions, one stock bar split by level (with every
+  figure listed under it), the shelf's pieces and value, then what is running low or sold out.
+- Reports answers "what happened": three totals first (came in, went out, difference), then the
+  chart. "Came in" and "went out" are side by side, solid and `hatched`. Always a legend or a direct
+  label, one axis, no animation, and the same figures as a table. Beyond 31 days the bars are weeks.
+- While nothing is counted, Today shows the way to start instead of zeros.
+- Filtering a list may be kept in its address (`replaceState`), so other screens can link to it.
 
 ## Feedback
 

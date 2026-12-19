@@ -50,16 +50,16 @@ function ShopDetails() {
 export function SettingsScreen() {
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Your shop's details, your password, and who can use this panel." />
       <div className="flex max-w-3xl min-w-0 flex-col gap-8">
-        <Part title="Shop details">
+        <Part title="My shop">
           <ShopDetails />
         </Part>
         <Part title="Your password">
-          <p className="text-sm text-muted-foreground">Changing it logs you out on every other device.</p>
+          <p className="text-sm text-muted-foreground">If you change it, other phones and computers are logged out.</p>
           <PasswordForm />
         </Part>
-        <Part title="Admin accounts">
+        <Part title="People who can log in">
           <AdminAccounts />
         </Part>
       </div>

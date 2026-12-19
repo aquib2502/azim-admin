@@ -57,7 +57,7 @@ export function BannerImages({ value, onChange, max }: BannerImagesProps) {
         multiple
         max={max}
         showChosen={false}
-        label={value.length ? "Add or remove pictures" : "Choose pictures"}
+        label={value.length ? "Add or remove photos" : "Choose photos"}
         value={value}
         onChange={onChange}
       />

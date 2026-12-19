@@ -87,20 +87,20 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       }),
     );
     const { user } = renderForm(<ProductForm />);
-    await user.type(screen.getByLabelText("Title"), "White thobe");
+    await user.type(screen.getByLabelText("Product name"), "White thobe");
     await user.selectOptions(screen.getByLabelText("Category"), "Thobes");
 
     // The size guide's sizes, in rising order.
     await user.click(await screen.findByRole("button", { name: /Use the size guide.s sizes: 52, 54, 56/ }));
     await user.click(screen.getByRole("checkbox", { name: "White" }));
     await user.click(screen.getByRole("checkbox", { name: "Black" }));
-    await user.click(screen.getByRole("button", { name: "Make variants" }));
+    await user.click(screen.getByRole("button", { name: "Create the list" }));
     // The blank starting row goes: asked first.
-    await user.click(await screen.findByRole("button", { name: "Remove and make variants" }));
-    expect(screen.getAllByRole("group", { name: /^Variant \d/ })).toHaveLength(6);
+    await user.click(await screen.findByRole("button", { name: "Remove and create the list" }));
+    expect(screen.getAllByRole("group", { name: /^Option \d/ })).toHaveLength(6);
 
     await user.type(screen.getAllByLabelText("Price (₹)")[0], "1,500.50");
-    await user.click(screen.getByRole("button", { name: "Apply to all" }));
+    await user.click(screen.getByRole("button", { name: "Use for all" }));
     await user.type(screen.getByLabelText("Discount (%)"), "10");
     await user.click(screen.getByRole("button", { name: "Set sale prices" }));
     await user.click(screen.getByRole("button", { name: "Save product" }));
@@ -119,14 +119,38 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     // Much typing and six rows of fields: slow under a full parallel run.
   }, 20_000);
 
+  it("adds a colour from inside the form, ticks it, and does not save the product", async () => {
+    const saved = vi.fn();
+    const red: Colour = { id: "red", name: "Red", hex: "#c62828" };
+    let colours = [black, white];
+    server.use(
+      http.post(api("/admin/products"), saved),
+      http.get(api("/admin/colours"), () => HttpResponse.json(colours)),
+      http.post(api("/admin/colours"), () => {
+        colours = [...colours, red];
+        return HttpResponse.json(red, { status: 201 });
+      }),
+    );
+    const { user } = renderForm(<ProductForm />);
+    await user.click(screen.getByRole("button", { name: "Add a colour" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Red" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add colour" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByRole("checkbox", { name: "Red" })).toBeChecked();
+    expect(saved).not.toHaveBeenCalled();
+    expect(screen.queryByText("Some fields need attention. They are marked below.")).not.toBeInTheDocument();
+  });
+
   it("checks prices before sending", async () => {
     const post = vi.fn();
     server.use(http.post(api("/admin/products"), post));
     const { user } = renderForm(<ProductForm />);
-    await user.type(screen.getByLabelText("Title"), "Cap");
+    await user.type(screen.getByLabelText("Product name"), "Cap");
     await user.selectOptions(screen.getByLabelText("Category"), "Thobes");
-    await user.type(screen.getByLabelText("Price of variant 1, in rupees"), "90.505");
-    await user.type(screen.getByLabelText("Sale price of variant 1, in rupees"), "100");
+    await user.type(screen.getByLabelText("Price of option 1, in rupees"), "90.505");
+    await user.type(screen.getByLabelText("Sale price of option 1, in rupees"), "100");
     await user.click(screen.getByRole("button", { name: "Save product" }));
 
     expect(
@@ -165,7 +189,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       }),
     );
     const { user } = renderForm(<ProductEditor id="p1" />);
-    const title = await screen.findByLabelText("Title");
+    const title = await screen.findByLabelText("Product name");
     await user.clear(title);
     await user.type(title, "White thobe, cotton");
     await user.click(screen.getByRole("button", { name: "Save product" }));
@@ -177,7 +201,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     await user.click(screen.getByRole("button", { name: "Bring in the newer copy" }));
     expect(title).toHaveValue("White thobe, cotton");
     // The change made elsewhere (switched off) is kept.
-    expect(screen.getByRole("switch", { name: "Show in the shop" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show on my website" })).not.toBeChecked();
 
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await waitFor(() => expect(sent).toHaveLength(2));
@@ -190,19 +214,19 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     const { user } = renderForm(
       <ProductForm product={product({ variants: [variant({ hasHistory: true }), variant({ id: "v2", size: "54" })] })} />,
     );
-    const locked = await screen.findByRole("group", { name: "Variant 1: 52 · White" });
-    expect(within(locked).getByLabelText("Size of variant 1")).toBeDisabled();
-    expect(within(locked).getByLabelText("Colour of variant 1")).toBeDisabled();
+    const locked = await screen.findByRole("group", { name: "Option 1: 52 · White" });
+    expect(within(locked).getByLabelText("Size of option 1")).toBeDisabled();
+    expect(within(locked).getByLabelText("Colour of option 1")).toBeDisabled();
     for (const button of within(locked).getAllByRole("button", { name: /has stock history and cannot be removed/ })) {
       expect(button).toBeDisabled();
     }
     expect(within(locked).getByText(/Switch it off to stop selling it/)).toBeInTheDocument();
-    expect(screen.getByText(/Variants with stock history keep their size and colour/)).toBeInTheDocument();
-    await user.click(within(locked).getByRole("switch", { name: "Sell 52 · White in the shop" }));
-    expect(within(locked).getByRole("switch", { name: "Sell 52 · White in the shop" })).not.toBeChecked();
+    expect(screen.getByText(/Items with stock history keep their size and colour/)).toBeInTheDocument();
+    await user.click(within(locked).getByRole("switch", { name: "Sell 52 · White on the website" }));
+    expect(within(locked).getByRole("switch", { name: "Sell 52 · White on the website" })).not.toBeChecked();
 
-    const free = screen.getByRole("group", { name: "Variant 2: 54 · White" });
-    expect(within(free).getByLabelText("Size of variant 2")).toBeEnabled();
+    const free = screen.getByRole("group", { name: "Option 2: 54 · White" });
+    expect(within(free).getByLabelText("Size of option 2")).toBeEnabled();
   });
 
   it("keeps the order variants are moved into", async () => {
@@ -235,7 +259,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       }),
     );
     const { user, store } = renderForm(<ProductForm product={product()} />);
-    const title = screen.getByLabelText("Title");
+    const title = screen.getByLabelText("Product name");
     await user.clear(title);
     await user.type(title, "Ivory thobe");
     await user.click(screen.getByRole("button", { name: "Save product" }));
@@ -268,7 +292,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     const { user } = renderForm(<ProductForm product={product()} />);
     await user.click(screen.getByRole("button", { name: "Save product" }));
     expect(await screen.findByText("Must be lower than the price")).toBeInTheDocument();
-    expect(screen.getByLabelText("Sale price of variant 1, in rupees")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Sale price of option 1, in rupees")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("does not move the admin when a new product's save finishes after they left the screen", async () => {
@@ -293,7 +317,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       );
     }
     const { user } = renderForm(<Screens />);
-    await user.type(screen.getByLabelText("Title"), "Miswak");
+    await user.type(screen.getByLabelText("Product name"), "Miswak");
     await user.selectOptions(screen.getByLabelText("Category"), "Thobes");
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Save product" })).toBeDisabled());
@@ -319,7 +343,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       }),
     );
     const { user } = renderForm(<ProductForm product={current()} />);
-    const title = screen.getByLabelText("Title");
+    const title = screen.getByLabelText("Product name");
     await user.clear(title);
     await user.type(title, "Typed, not saved");
 
@@ -337,7 +361,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       { variantId: "v1", quantity: 5 },
       { variantId: "v2", quantity: 3 },
     ]);
-    expect(await screen.findByText(/Stock is counted for this product/)).toBeInTheDocument();
+    expect(await screen.findByText(/You are counting stock for this product/)).toBeInTheDocument();
     expect(title).toHaveValue("Typed, not saved");
     expect(screen.queryByText(/changed somewhere else/)).not.toBeInTheDocument();
   });
@@ -373,7 +397,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
         </LeaveGuardProvider>,
         { advanceTimers: vi.advanceTimersByTime },
       );
-      const title = await screen.findByLabelText("Title");
+      const title = await screen.findByLabelText("Product name");
       await user.clear(title);
       await user.type(title, "Draft title");
       await user.click(screen.getByRole("button", { name: "Toggle" }));
@@ -384,12 +408,12 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(100);
       });
-      expect(screen.getByLabelText("Title")).toHaveValue("Draft title");
+      expect(screen.getByLabelText("Product name")).toHaveValue("Draft title");
       await act(async () => {
         await vi.advanceTimersByTimeAsync(3000);
       });
       expect(reads).toBe(2);
-      expect(screen.getByLabelText("Title")).toHaveValue("Draft title");
+      expect(screen.getByLabelText("Product name")).toHaveValue("Draft title");
     } finally {
       vi.useRealTimers();
     }
@@ -408,16 +432,16 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       ),
     );
     const { user } = renderForm(<ProductEditor id="p1" />);
-    const title = await screen.findByLabelText("Title");
+    const title = await screen.findByLabelText("Product name");
     await user.clear(title);
     await user.type(title, "Mine");
-    const price = screen.getByLabelText("Price of variant 1, in rupees");
+    const price = screen.getByLabelText("Price of option 1, in rupees");
     await user.clear(price);
     await user.type(price, "1550");
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await user.click(await screen.findByRole("button", { name: "Bring in the newer copy" }));
 
-    expect(await screen.findByText("Title: yours “Mine”, theirs “Theirs”. Yours is kept.")).toBeInTheDocument();
+    expect(await screen.findByText("Product name: yours “Mine”, theirs “Theirs”. Yours is kept.")).toBeInTheDocument();
     expect(screen.getByText("52 · White, price: yours ₹1550, theirs ₹1600. Yours is kept.")).toBeInTheDocument();
   });
 
@@ -436,12 +460,12 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       ),
     );
     const { user, store } = renderForm(<ProductEditor id="p1" />);
-    const title = await screen.findByLabelText("Title");
+    const title = await screen.findByLabelText("Product name");
     await user.clear(title);
     await user.type(title, "Mine");
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await user.click(await screen.findByRole("button", { name: "Bring in the newer copy" }));
-    const note = "Title: yours “Mine”, theirs “Theirs”. Yours is kept.";
+    const note = "Product name: yours “Mine”, theirs “Theirs”. Yours is kept.";
     expect(await screen.findByText(note)).toBeInTheDocument();
 
     // Only the stock changes; the form takes it quietly.
@@ -453,7 +477,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     await waitFor(() => expect(reads).toBe(before + 1));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByText(note)).toBeInTheDocument();
-    expect(screen.getByLabelText("Title")).toHaveValue("Mine");
+    expect(screen.getByLabelText("Product name")).toHaveValue("Mine");
   });
 
   it("does not quietly take a newer copy after counting starts if the product also changed elsewhere", async () => {
@@ -476,7 +500,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
 
     expect(await screen.findByText(/This product was changed somewhere else/)).toBeInTheDocument();
     expect(description).toHaveValue("Typed here");
-    expect(screen.getByLabelText("Title")).toHaveValue("White thobe");
+    expect(screen.getByLabelText("Product name")).toHaveValue("White thobe");
   });
 
   it("puts back the size of a variant that gains stock history while its size was being changed", async () => {
@@ -496,7 +520,7 @@ describe("ProductForm", { timeout: 20_000 }, () => {
       }),
     );
     const { user } = renderForm(<ProductEditor id="p1" />);
-    const size = await screen.findByLabelText("Size of variant 1");
+    const size = await screen.findByLabelText("Size of option 1");
     await user.clear(size);
     await user.type(size, "60");
     await user.click(screen.getByRole("button", { name: "Start counting stock" }));
@@ -507,8 +531,8 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     await user.click(within(dialog).getByRole("button", { name: "Start counting" }));
 
     expect(await screen.findByText("52 · White now has stock history, so its size and colour were put back.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Size of variant 1")).toHaveValue("52");
-    expect(screen.getByLabelText("Size of variant 1")).toBeDisabled();
+    expect(screen.getByLabelText("Size of option 1")).toHaveValue("52");
+    expect(screen.getByLabelText("Size of option 1")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Save product" }));
     await waitFor(() => expect(sent?.variants[0]).toMatchObject({ id: "v1", size: "52", colourId: "white" }));
   });
@@ -533,6 +557,6 @@ describe("ProductForm", { timeout: 20_000 }, () => {
     await user.click(within(dialog).getByRole("button", { name: "Start counting" }));
 
     await waitFor(() => expect(within(dialog).getAllByRole("textbox")).toHaveLength(2));
-    expect(await within(dialog).findByText(/variants changed while this was open/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/sizes or colours changed while this was open/)).toBeInTheDocument();
   });
 });

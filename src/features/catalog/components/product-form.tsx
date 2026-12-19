@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Controller, useForm, useWatch, type Resolver, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
+import { MoreOptions } from "@/components/forms/more-options";
 import { ConfirmButton } from "@/components/layout/confirm-button";
 import { GuardedLink, useLeaveGuard, useUnsavedChanges } from "@/components/layout/leave-guard";
 import { Button } from "@/components/ui/button";
@@ -54,12 +55,12 @@ function formPath(path: string): string {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  title: "Title",
-  slug: "Web address",
+  title: "Product name",
+  slug: "Link on website",
   description: "Description",
   categoryId: "Category",
-  active: "Show in the shop",
-  featured: "Featured",
+  active: "Show on website",
+  featured: "Show first",
   tags: "Tags",
   needs: "What it is",
   audiences: "Who it is for",
@@ -69,7 +70,7 @@ const FIELD_LABELS: Record<string, string> = {
   colourId: "colour",
   price: "price",
   salePrice: "sale price",
-  lowStockThreshold: "low stock at",
+  lowStockThreshold: "warn at",
 };
 
 /** The same decision reported twice (two merges in a row) is listed once. */
@@ -79,7 +80,7 @@ const noteKey = (note: MergeConflict) =>
 /** One line for the admin about something a merge decided. */
 export function describeConflict(note: MergeConflict, categories: Category[], colours: Colour[]): string {
   const colourName = (id: unknown) => colours.find((colour) => colour.id === id)?.name;
-  const rowName = (row: VariantRow) => [row.size?.trim() || null, colourName(row.colourId)].filter(Boolean).join(" · ") || "The variant with no size or colour";
+  const rowName = (row: VariantRow) => [row.size?.trim() || null, colourName(row.colourId)].filter(Boolean).join(" · ") || "The item with no size or colour";
   const show = (field: string, value: unknown): string => {
     if (field === "categoryId") return categories.find((category) => category.id === value)?.name ?? "another category";
     if (field === "colourId") return colourName(value) ?? "no colour";
@@ -248,7 +249,7 @@ export function ProductForm({ product }: { product?: Product }) {
     const code = errorCode(error);
     const slugChanged = input.slug !== undefined && input.slug !== base?.slug;
     if (code === "CONFLICT" && isDuplicate(error) && slugChanged) {
-      form.setError("slug", { type: "server", message: "Another product already uses this web address." });
+      form.setError("slug", { type: "server", message: "Another product already uses this link." });
       return showFailure(null);
     }
     if (base && (code === "CONFLICT" || code === "IN_USE")) {
@@ -335,7 +336,7 @@ export function ProductForm({ product }: { product?: Product }) {
         <legend className="sr-only">Product</legend>
         <Section title="Details">
           <div className="grid gap-4 md:grid-cols-[2fr_1fr] md:items-start">
-            {textField("title", "Title")}
+            {textField("title", "Product name")}
             <Controller
               name="categoryId"
               control={form.control}
@@ -349,7 +350,7 @@ export function ProductForm({ product }: { product?: Product }) {
                     {categories.data?.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name}
-                        {item.active ? "" : " (not in the shop)"}
+                        {item.active ? "" : " (hidden)"}
                       </option>
                     ))}
                   </NativeSelect>
@@ -369,40 +370,23 @@ export function ProductForm({ product }: { product?: Product }) {
               </Field>
             )}
           />
-          {textField(
-            "slug",
-            "Web address",
-            base
-              ? "The end of this product's link. Changing it breaks links people have saved; leave it empty to keep it."
-              : "The end of this product's link. Leave it empty to make it from the title.",
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:gap-8">
-            {(
-              [
-                ["active", "Show in the shop"],
-                ["featured", "Featured: listed first in the shop"],
-              ] as const
-            ).map(([name, label]) => (
-              <Controller
-                key={name}
-                name={name}
-                control={form.control}
-                render={({ field }) => (
-                  <Field orientation="horizontal" className="w-auto items-center gap-3">
-                    <Switch ref={field.ref} id={`${id}-${name}`} checked={field.value} onCheckedChange={field.onChange} />
-                    <FieldLabel htmlFor={`${id}-${name}`} className="font-normal">
-                      {label}
-                    </FieldLabel>
-                  </Field>
-                )}
-              />
-            ))}
-          </div>
+          <Controller
+            name="active"
+            control={form.control}
+            render={({ field }) => (
+              <Field orientation="horizontal" className="w-auto items-center gap-3">
+                <Switch ref={field.ref} id={`${id}-active`} checked={field.value} onCheckedChange={field.onChange} />
+                <FieldLabel htmlFor={`${id}-active`} className="font-normal">
+                  Show on my website
+                </FieldLabel>
+              </Field>
+            )}
+          />
         </Section>
 
         <Section
-          title="Pictures"
-          description="The first is the main picture. Give a picture a colour to show it when a customer picks that colour."
+          title="Photos"
+          description="The first is the main photo. Choose a colour for a photo to show it when a customer picks that colour."
         >
           <Controller
             name="images"
@@ -423,7 +407,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
         <Section
           title="Sizes, colours and prices"
-          description="Each variant is one size in one colour, with its own price. Prices are in rupees."
+          description="No sizes or colours? Just type the price. Prices are in rupees."
         >
           <VariantGrid
             form={form}
@@ -438,21 +422,40 @@ export function ProductForm({ product }: { product?: Product }) {
             <StockSection form={form} base={base} saved={saved ?? base} onChanged={trackingChanged} />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Stock is not counted for a new product. Once it is saved, you can start counting from this screen.
+              Save the product first. Then you can start counting how many you have.
             </p>
           )}
         </Section>
 
-        <Section
-          title="Search and recommendations"
-          description="Tags help customers find it. The choices below let the shop suggest it to the right people."
+        <MoreOptions
+          hint="Search words, link and suggestions. You can leave all of these as they are."
+          attention={Boolean(form.formState.errors.slug || form.formState.errors.tags)}
         >
+          <Controller
+            name="featured"
+            control={form.control}
+            render={({ field }) => (
+              <Field orientation="horizontal" className="w-auto items-center gap-3">
+                <Switch ref={field.ref} id={`${id}-featured`} checked={field.value} onCheckedChange={field.onChange} />
+                <FieldLabel htmlFor={`${id}-featured`} className="font-normal">
+                  Show this first on the website
+                </FieldLabel>
+              </Field>
+            )}
+          />
+          {textField(
+            "slug",
+            "Link on website",
+            base
+              ? "The end of this product's link. Changing it breaks links people have saved; leave it empty to keep it."
+              : "The end of this product's link. Leave it empty to make it from the title.",
+          )}
           <Controller
             name="tags"
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`${id}-tags`}>Tags</FieldLabel>
+                <FieldLabel htmlFor={`${id}-tags`}>Search words</FieldLabel>
                 <TagsInput
                   id={`${id}-tags`}
                   value={field.value}
@@ -461,7 +464,7 @@ export function ProductForm({ product }: { product?: Product }) {
                   invalid={fieldState.invalid}
                   describedBy={`${id}-tags-help`}
                 />
-                <FieldDescription id={`${id}-tags-help`}>Press Enter or type a comma after each tag.</FieldDescription>
+                <FieldDescription id={`${id}-tags-help`}>Words customers might search for. Press Enter after each one.</FieldDescription>
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}
@@ -489,7 +492,7 @@ export function ProductForm({ product }: { product?: Product }) {
               )}
             />
           </div>
-        </Section>
+        </MoreOptions>
       </fieldset>
 
       <div ref={alertRef} className="flex scroll-mb-24 flex-col gap-3 empty:hidden">
@@ -498,7 +501,7 @@ export function ProductForm({ product }: { product?: Product }) {
             <div className="flex flex-col gap-3">
               <p>
                 This product was changed somewhere else after you opened it (in another tab, the product list or the
-                Inventory screen). Your changes here are not saved yet. Bring in the newer copy to keep your changes on
+                Stock screen). Your changes here are not saved yet. Bring in the newer copy to keep your changes on
                 top of it, then save.
               </p>
               <div className="flex flex-col gap-2 sm:flex-row">

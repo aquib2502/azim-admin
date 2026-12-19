@@ -236,7 +236,7 @@ describe("productSchema", () => {
 
   it("refuses two variants with the same size and colour", () => {
     const result = issues(valid({ variants: [row({ size: "M" }), row({ size: "m " })] }));
-    expect(result).toEqual({ "variants.1.size": "Another variant already has this size and colour" });
+    expect(result).toEqual({ "variants.1.size": "This size and colour is already listed" });
   });
 
   it("checks the low stock alert is a whole number", () => {

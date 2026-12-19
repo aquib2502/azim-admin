@@ -34,7 +34,7 @@ describe("ShopForm", () => {
       }),
     );
     const { user } = renderWithStore(<ShopForm settings={settings} />);
-    const link = screen.getByRole("link", { name: "Test link" });
+    const link = screen.getByRole("link", { name: "Test WhatsApp" });
     expect(link).toHaveAttribute("href", "https://wa.me/917021087387");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
@@ -42,7 +42,7 @@ describe("ShopForm", () => {
     await user.clear(number);
     await user.type(number, "98765 43210");
     expect(link).toHaveAttribute("href", "https://wa.me/917021087387");
-    expect(screen.getByText(/Test link opens the saved number/)).toBeInTheDocument();
+    expect(screen.getByText(/The test opens the saved number/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save shop details" }));
     await waitFor(() => expect(number).toHaveValue("919876543210"));

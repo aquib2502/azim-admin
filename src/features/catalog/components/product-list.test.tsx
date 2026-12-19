@@ -60,13 +60,13 @@ describe("ProductList", () => {
     const { user } = renderWithStore(<ProductList />);
     expect((await screen.findAllByText("₹120.50")).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("switch", { name: "Show Prayer cap in the shop" }));
+    await user.click(screen.getByRole("switch", { name: "Show Prayer cap on the website" }));
     await waitFor(() => expect(sent).toEqual({ active: false }));
     expect(fullSave.count).toBe(0);
 
-    await user.selectOptions(screen.getByLabelText("In the shop"), "Not in the shop");
+    await user.selectOptions(screen.getByLabelText("On the website"), "Hidden");
     await waitFor(() => expect(queries.at(-1)).toContain("active=false"));
-    await user.type(screen.getByLabelText("Search by title or SKU"), "cap");
+    await user.type(screen.getByLabelText("Search by name or item code"), "cap");
     await waitFor(() => expect(queries.at(-1)).toContain("q=cap"));
   });
 });

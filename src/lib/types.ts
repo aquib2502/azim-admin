@@ -208,6 +208,10 @@ export type StockResult = { stockOnHand: number; movement: StockMovement | null 
 export type Dashboard = {
   activeProducts: number;
   activeVariants: number;
+  /** Active variants whose stock is counted. */
+  trackedCount: number;
+  /** Every category with something on sale: its items, and the pieces counted among them. */
+  byCategory: { categoryName: string; items: number; pieces: number }[];
   unitsInStock: number;
   stockValuePaise: number;
   unpricedUnits: number;

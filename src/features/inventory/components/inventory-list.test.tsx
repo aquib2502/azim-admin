@@ -55,11 +55,11 @@ describe("InventoryList", () => {
     expect(row("Thobe")).toHaveTextContent("M / White");
     expect(row("Thobe")).toHaveTextContent("In stock");
     expect(row("Attar")).toHaveTextContent("Low stock");
-    expect(row("Prayer mat")).toHaveTextContent("Not tracked");
-    expect(row("Prayer mat")).toHaveTextContent("Product not in shop");
+    expect(row("Prayer mat")).toHaveTextContent("Not counted");
+    expect(row("Prayer mat")).toHaveTextContent("Product hidden from website");
     expect(within(row("Prayer mat")).queryByRole("button", { name: /Add stock/ })).not.toBeInTheDocument();
     expect(
-      within(row("Prayer mat")).getByRole("button", { name: "Start tracking stock for Prayer mat" }),
+      within(row("Prayer mat")).getByRole("button", { name: "Start counting stock for Prayer mat" }),
     ).toBeInTheDocument();
     expect(writes).not.toHaveBeenCalled();
   });
@@ -71,9 +71,9 @@ describe("InventoryList", () => {
 
     await user.selectOptions(screen.getByLabelText("Stock level"), "Low stock");
     await waitFor(() => expect(state.queries.at(-1)).toContain("state=low"));
-    await user.selectOptions(screen.getByLabelText("Variant in the shop"), "Switched off");
+    await user.selectOptions(screen.getByLabelText("On the website"), "Hidden");
     await waitFor(() => expect(state.queries.at(-1)).toContain("active=false"));
-    await user.type(screen.getByLabelText("Search by title or SKU"), "Att");
+    await user.type(screen.getByLabelText("Search by name or item code"), "Att");
     await waitFor(() => expect(state.queries.at(-1)).toContain("q=Att"));
   });
 
@@ -89,7 +89,7 @@ describe("InventoryList", () => {
     );
     const { user } = renderWithStore(<InventoryList />);
     await screen.findByRole("link", { name: "Thobe" });
-    const toggle = screen.getByRole("switch", { name: "Sell Thobe, M / White in the shop" });
+    const toggle = screen.getByRole("switch", { name: "Sell Thobe, M / White on the website" });
 
     await user.click(toggle);
     expect(toggle).not.toBeChecked();
@@ -114,11 +114,11 @@ describe("InventoryList", () => {
     await screen.findByRole("link", { name: "Thobe" });
 
     await user.click(screen.getByRole("button", { name: "More for Thobe, M / White" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Low stock level" }));
-    const field = await screen.findByLabelText("Warn at this many or fewer");
+    await user.click(await screen.findByRole("menuitem", { name: "Low stock warning" }));
+    const field = await screen.findByLabelText("Warn me when this many are left");
     expect(field).toHaveValue("4");
     await user.clear(field);
-    await user.click(screen.getByRole("button", { name: "Save level" }));
+    await user.click(screen.getByRole("button", { name: "Save warning" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(sent).toEqual([{ lowStockThreshold: null }]);
@@ -192,8 +192,8 @@ describe("InventoryList filters in the address", () => {
     await screen.findByRole("link", { name: "Thobe" });
 
     expect(screen.getByLabelText("Stock level")).toHaveValue("low");
-    expect(screen.getByLabelText("Variant in the shop")).toHaveValue("true");
-    expect(screen.getByLabelText("Search by title or SKU")).toHaveValue("AZ-1");
+    expect(screen.getByLabelText("On the website")).toHaveValue("true");
+    expect(screen.getByLabelText("Search by name or item code")).toHaveValue("AZ-1");
     expect(queries).toEqual(["?page=1&pageSize=20&q=AZ-1&state=low&active=true"]);
   });
 
@@ -209,7 +209,7 @@ describe("InventoryList filters in the address", () => {
     expect(window.location.search).toBe("?state=sold_out");
     await waitFor(() => expect(queries.at(-1)).toBe("?page=1&pageSize=20&state=sold_out"));
 
-    const box = screen.getByLabelText("Search by title or SKU");
+    const box = screen.getByLabelText("Search by name or item code");
     await user.type(box, "white ");
     await waitFor(() => expect(window.location.search).toBe("?q=white&state=sold_out"));
     // The space typed before the next word stays.
@@ -224,7 +224,7 @@ describe("InventoryList filters in the address", () => {
     const queries = manyRows();
     const { user } = renderWithStore(<InventoryList />);
     await screen.findByRole("link", { name: "Thobe" });
-    const box = screen.getByLabelText("Search by title or SKU");
+    const box = screen.getByLabelText("Search by name or item code");
 
     act(() => window.history.replaceState(null, "", "/inventory?state=low"));
     expect(box).toHaveValue("");

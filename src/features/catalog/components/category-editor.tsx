@@ -40,7 +40,7 @@ export function CategoryEditor({ id }: { id?: Id }) {
     return (
       <>
         <BackLink />
-        <PageHeader title="New category" />
+        <PageHeader title="Add a category" />
         <CategoryForm key={router.bfcacheId} />
       </>
     );
@@ -78,7 +78,7 @@ export function CategoryEditor({ id }: { id?: Id }) {
           <ConfirmButton
             className="text-destructive hover:text-destructive"
             title={`Delete the category ${category.name}?`}
-            description="It cannot be brought back. A category with products cannot be deleted; switch it off to hide it."
+            description="It cannot be brought back. A category with products cannot be deleted; switch it off to hide it from your website."
             onConfirm={async () => {
               await remove(category.id).unwrap();
               toast("Category deleted");

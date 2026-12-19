@@ -52,27 +52,29 @@ export function ShopForm({ settings }: { settings: Settings }) {
       <form noValidate className="flex min-w-0 flex-col gap-5" onSubmit={(event) => void submit(event)}>
         <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col gap-5">
           <legend className="sr-only">Shop details</legend>
+          <h3 className="text-sm font-semibold">Name</h3>
           <div className="grid gap-5 sm:grid-cols-2 sm:items-start">
             <TextField name="shopName" label="Shop name" />
-            <TextField name="tagline" label="Tagline" help="The short line under the shop name." />
+            <TextField name="tagline" label="Tagline" help="A short line under the shop name." />
           </div>
+          <h3 className="border-t pt-5 text-sm font-semibold">How customers reach you</h3>
           <div className="grid gap-5 sm:grid-cols-2 sm:items-start">
             <div className="flex min-w-0 flex-col gap-2">
               <TextField
                 name="whatsappNumber"
                 label="WhatsApp number"
                 type="tel"
-                help="Customers' WhatsApp orders come here. A 10-digit Indian number is saved with 91 in front."
+                help="Customers send their orders to this number. 10 digits is enough."
               />
               <Button asChild variant="outline" className="self-start">
                 <a href={`https://wa.me/${savedNumber}`} target="_blank" rel="noopener noreferrer">
                   <ExternalLinkIcon aria-hidden />
-                  Test link
+                  Test WhatsApp
                 </a>
               </Button>
               {typed !== savedNumber && (
                 <p className="text-sm text-muted-foreground">
-                  Test link opens the saved number, +{savedNumber}. Save first to test a new one.
+                  The test opens the saved number, +{savedNumber}. Save first to test a new one.
                 </p>
               )}
             </div>
@@ -82,13 +84,14 @@ export function ShopForm({ settings }: { settings: Settings }) {
             <TextField name="address" label="Address" rows={3} />
             <TextField name="openingHours" label="Opening hours" rows={3} />
           </div>
-          <TextField name="footerBlurb" label="Footer text" rows={3} help="A few words at the bottom of every page." />
+          <TextField name="footerBlurb" label="Words at the bottom of the website" rows={3} help="Shown at the foot of every page." />
+          <h3 className="border-t pt-5 text-sm font-semibold">Stock warning</h3>
           <TextField
             name="defaultLowStockThreshold"
-            label="Low stock at"
+            label="Warn me when this many are left"
             inputMode="numeric"
             className="max-w-sm"
-            help="A variant with this many or fewer counts as low, unless it has its own figure."
+            help="An item with this many or fewer shows as running low. You can set a different number for one item on the Stock screen."
           />
         </fieldset>
         <div className="flex flex-col gap-3 empty:hidden">

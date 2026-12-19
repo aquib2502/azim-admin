@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ExternalLinkIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,14 +9,6 @@ import { FormAlert } from "@/components/forms/form-alert";
 import { ConfirmButton } from "@/components/layout/confirm-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { moveItem } from "@/features/catalog/category-values";
 import { useClientPage } from "@/hooks/use-client-page";
@@ -30,45 +22,11 @@ import {
   useOrderSectionsMutation,
   useUpdateSectionMutation,
 } from "../api";
-import { SECTION_TYPES, sectionLabel, sectionSummary } from "../section-values";
+import { sectionLabel, sectionSummary } from "../section-values";
 import { Note } from "./chosen-list";
 
 export const DELETE_SECTION_DESCRIPTION =
   "Its words and choices are lost. Products, categories and pictures are kept. To hide it for a while, switch it off instead.";
-
-function AddSection() {
-  const [open, setOpen] = useState(false);
-  useResetOnHide(() => setOpen(false));
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <PlusIcon aria-hidden />
-          Add section
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader className="pr-8">
-          <DialogTitle>Add a section</DialogTitle>
-          <DialogDescription>It goes at the bottom of the home page once you save it.</DialogDescription>
-        </DialogHeader>
-        <ul className="divide-y rounded-lg border">
-          {SECTION_TYPES.map((item) => (
-            <li key={item.type}>
-              <Link
-                href={`/home/new/${item.type}`}
-                className="flex flex-col gap-0.5 px-3 py-2.5 transition-colors outline-none hover:bg-muted/50 focus-visible:bg-muted"
-              >
-                <span className="text-sm font-medium">{item.label}</span>
-                <span className="text-sm text-muted-foreground">{item.about}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export function SectionList() {
   const { data, error, isLoading, refetch } = useGetSectionsQuery(undefined, { refetchOnMountOrArgChange: true });
@@ -130,7 +88,7 @@ export function SectionList() {
     },
     {
       key: "active",
-      header: "On site",
+      header: "On website",
       cell: (section) => (
         <Switch
           className="align-middle"
@@ -171,13 +129,20 @@ export function SectionList() {
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
-      // On phones, delete from the section's own screen.
+      // On phones, tap the name to edit or delete.
       hideBelow: "sm",
       align: "right",
       cell: (section) => (
+        <span className="flex justify-end gap-1">
+          <Button asChild variant="outline">
+            <Link href={`/home/${section.id}`} aria-label={`Edit ${name(section)}`}>
+              <PencilIcon aria-hidden />
+              Edit
+            </Link>
+          </Button>
         <ConfirmButton
           variant="ghost"
-          size="icon"
+          className="text-destructive hover:text-destructive"
           aria-label={`Delete ${name(section)}`}
           title={`Delete the section ${name(section)}?`}
           description={DELETE_SECTION_DESCRIPTION}
@@ -187,7 +152,9 @@ export function SectionList() {
           }}
         >
           <Trash2Icon aria-hidden />
+          Delete
         </ConfirmButton>
+        </span>
       ),
     },
   ];
@@ -196,16 +163,15 @@ export function SectionList() {
     <>
       <PageHeader
         title="Home page"
-        description="The website shows these from top to bottom."
+        description="The front page of your website, shown from top to bottom."
         actions={
           <>
             <Button asChild variant="outline">
               <a href={STORE_URL} target="_blank" rel="noopener noreferrer">
                 <ExternalLinkIcon aria-hidden />
-                View store
+                See my website
               </a>
             </Button>
-            <AddSection />
           </>
         }
       />
@@ -223,7 +189,7 @@ export function SectionList() {
           isLoading={isLoading}
           error={error}
           onRetry={refetch}
-          emptyMessage="The home page has no sections yet. Add one with Add section."
+          emptyMessage="The home page has no sections yet."
         />
       </div>
     </>

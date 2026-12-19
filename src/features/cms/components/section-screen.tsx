@@ -2,24 +2,22 @@
 
 import { ArrowLeftIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { FormAlert } from "@/components/forms/form-alert";
 import { ConfirmButton } from "@/components/layout/confirm-button";
 import { ContentSkeleton } from "@/components/layout/content-skeleton";
-import { GuardedLink, useLeaveGuard } from "@/components/layout/leave-guard";
+import { GuardedLink } from "@/components/layout/leave-guard";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/errors";
-import type { HomeSection, Id, SectionContent } from "@/lib/types";
+import type { HomeSection, Id } from "@/lib/types";
 import {
-  useCreateSectionMutation,
   useDeleteSectionMutation,
   useGetSectionsQuery,
   useUpdateSectionMutation,
 } from "../api";
-import { SECTION_TYPES, sectionDefaults, sectionLabel, type ContentOf, type SectionType } from "../section-values";
+import { SECTION_TYPES, sectionLabel, type SectionType } from "../section-values";
 import { SectionEditor } from "./section-editor";
 import { DELETE_SECTION_DESCRIPTION } from "./section-list";
 
@@ -36,61 +34,6 @@ function BackLink() {
 }
 
 const about = (type: SectionType) => SECTION_TYPES.find((item) => item.type === type)!.about;
-
-/** /home/new/[type]. Nothing is written until Save section is pressed. */
-export function NewSection({ type }: { type: SectionType }) {
-  const { bfcacheId } = useRouter();
-  return <NewSectionForm key={`${type}-${bfcacheId}`} type={type} />;
-}
-
-function NewSectionForm({ type }: { type: SectionType }) {
-  const id = useId();
-  const router = useRouter();
-  const { requestLeave } = useLeaveGuard();
-  const [create] = useCreateSectionMutation();
-  const [value] = useState(() => ({ type, content: sectionDefaults(type) }));
-  const [active, setActive] = useState(true);
-  // True while this form is on screen: a late save must not move the admin from where they are now.
-  const shown = useRef(false);
-  useLayoutEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
-
-  const save = async (content: ContentOf<SectionType>, removed: string[]) => {
-    const created = await create({ type, content, active } as SectionContent & { active: boolean }).unwrap();
-    const description = removed.join(" ") || undefined;
-    if (shown.current) {
-      toast("Section added", { description });
-      router.replace("/home");
-    } else {
-      toast(`${sectionLabel(type)} added`, {
-        description,
-        action: { label: "Open", onClick: () => requestLeave(() => router.push(`/home/${created.id}`)) },
-      });
-    }
-    // This screen may be kept alive: leave nothing behind for the next new section.
-    setActive(true);
-    return sectionDefaults(type);
-  };
-
-  return (
-    <>
-      <BackLink />
-      <PageHeader title={`New ${sectionLabel(type).toLowerCase()}`} description={about(type)} />
-      <SectionEditor value={value} onSave={save}>
-        <div className="flex items-center gap-3 border-t pt-6">
-          <Switch id={`${id}-active`} checked={active} onCheckedChange={setActive} />
-          <label htmlFor={`${id}-active`} className="text-sm">
-            Show on the website as soon as it is saved
-          </label>
-        </div>
-      </SectionEditor>
-    </>
-  );
-}
 
 /** /home/[id]. Keyed by `bfcacheId`: opened again it is read afresh, Back returns to what was typed. */
 export function EditSection({ id }: { id: Id }) {

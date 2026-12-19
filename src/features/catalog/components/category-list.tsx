@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon, ImageOffIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ImageOffIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -77,7 +77,7 @@ export function CategoryList() {
     },
     {
       key: "sizes",
-      header: "Size guide",
+      header: "Size chart",
       hideBelow: "md",
       cell: (category) => (
         <span className="text-muted-foreground">
@@ -89,12 +89,12 @@ export function CategoryList() {
     },
     {
       key: "active",
-      header: "In shop",
+      header: "On website",
       cell: (category) => (
         <Switch
           className="align-middle"
           checked={category.active}
-          aria-label={`Show ${category.name} in the shop`}
+          aria-label={`Show ${category.name} on the website`}
           disabled={updating.isLoading && updating.originalArgs?.id === category.id}
           onCheckedChange={(active) => void setActive(category, active)}
         />
@@ -132,13 +132,20 @@ export function CategoryList() {
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
-      // On phones, delete from the category's own screen.
+      // On phones, tap the name to edit or delete.
       hideBelow: "sm",
       align: "right",
       cell: (category) => (
+        <span className="flex justify-end gap-1">
+          <Button asChild variant="outline">
+            <Link href={`/categories/${category.id}`} aria-label={`Edit ${category.name}`}>
+              <PencilIcon aria-hidden />
+              Edit
+            </Link>
+          </Button>
         <ConfirmButton
           variant="ghost"
-          size="icon"
+          className="text-destructive hover:text-destructive"
           aria-label={`Delete ${category.name}`}
           title={`Delete the category ${category.name}?`}
           description="It cannot be brought back. A category with products cannot be deleted; switch it off to hide it."
@@ -148,7 +155,9 @@ export function CategoryList() {
           }}
         >
           <Trash2Icon aria-hidden />
+          Delete
         </ConfirmButton>
+        </span>
       ),
     },
   ];
@@ -157,12 +166,12 @@ export function CategoryList() {
     <>
       <PageHeader
         title="Categories"
-        description="The shop lists them in this order."
+        description="The groups your products are sorted into. Your website shows them in this order."
         actions={
           <Button asChild>
             <Link href="/categories/new">
               <PlusIcon aria-hidden />
-              New category
+              Add category
             </Link>
           </Button>
         }
@@ -181,7 +190,7 @@ export function CategoryList() {
           isLoading={isLoading}
           error={error}
           onRetry={refetch}
-          emptyMessage="No categories yet. Add one with New category."
+          emptyMessage="No categories yet. Add one with Add category."
         />
       </div>
     </>

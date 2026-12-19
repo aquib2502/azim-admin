@@ -63,7 +63,7 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
         </span>
       ),
     },
-    { key: "reason", header: "Reason", hideBelow: "md", cell: (movement) => REASON_LABELS[movement.reason] },
+    { key: "reason", header: "Why", hideBelow: "md", cell: (movement) => REASON_LABELS[movement.reason] },
     {
       key: "change",
       header: "Change",
@@ -72,7 +72,7 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
     },
     {
       key: "balance",
-      header: "Balance",
+      header: "Left after",
       align: "right",
       cell: (movement) => movement.balanceAfter.toLocaleString("en-IN"),
     },
@@ -114,20 +114,20 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
   return (
     <>
       <PageHeader
-        title="Ledger"
-        description="Every stock change, newest first, in India time."
+        title="Stock history"
+        description="Every time stock was added or taken out, newest first."
         actions={
           invalid ? (
             <Button variant="outline" disabled>
               <DownloadIcon aria-hidden />
-              Download CSV
+              Download for Excel
             </Button>
           ) : (
             <Button variant="outline" asChild>
               {/* A plain link: the API sends the file, with these filters and every page. */}
               <a href={ledgerCsvHref(filters)} download>
                 <DownloadIcon aria-hidden />
-                Download CSV
+                Download for Excel
               </a>
             </Button>
           )
@@ -142,9 +142,9 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
                 {variantId
                   ? first
                     ? rowName(first)
-                    : "one variant"
+                    : "one item"
                   : first
-                    ? `${first.productTitle}, all variants`
+                    ? `${first.productTitle}, all sizes and colours`
                     : "one product"}
               </strong>
             </p>
@@ -156,7 +156,7 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
         <div role="search" className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[12rem_11rem_11rem_auto]">
           <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
             <label htmlFor={`${id}-reason`} className="text-sm font-medium">
-              Reason
+              Why
             </label>
             <NativeSelect
               id={`${id}-reason`}
@@ -202,7 +202,7 @@ export function LedgerList({ variantId = "", productId = "" }: { variantId?: Id;
           onRetry={ledger.refetch}
           emptyMessage={
             invalid
-              ? "Correct the dates to see the ledger."
+              ? "Correct the dates to see the history."
               : reason || from || to || scoped
                 ? "No stock changes match these filters."
                 : "No stock changes yet. They appear when stock is added or removed."

@@ -9,6 +9,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { FormAlert } from "@/components/forms/form-alert";
+import { MoreOptions } from "@/components/forms/more-options";
 import { useUnsavedChanges } from "@/components/layout/leave-guard";
 import { SizeGuideEditor } from "@/components/forms/size-guide-editor";
 import { MediaPicker } from "@/components/media-picker/media-picker";
@@ -28,7 +29,8 @@ import { ImageDisplayField } from "./image-display-field";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter the name").max(200, "Use at most 200 characters"),
-  shortName: z.string().trim().min(1, "Enter a short name").max(100, "Use at most 100 characters"),
+  // Left empty, the name is used.
+  shortName: z.string().trim().max(100, "Use at most 100 characters"),
   slug: z
     .string()
     .trim()
@@ -85,8 +87,9 @@ export function CategoryForm({ category }: { category?: Category }) {
   const media = useGetMediaQuery(undefined, { skip: imageId === null });
   const picture = media.data?.find((item) => item.id === imageId);
 
-  const submit = form.handleSubmit(async (values) => {
+  const submit = form.handleSubmit(async (typed) => {
     setFormError(null);
+    const values = { ...typed, shortName: typed.shortName.trim() || typed.name.trim().slice(0, 100) };
     try {
       if (category) {
         const changes = categoryChanges(form.formState.defaultValues as CategoryValues, values);
@@ -105,7 +108,7 @@ export function CategoryForm({ category }: { category?: Category }) {
     } catch (error) {
       // The only unique thing about a category is its web address.
       if (isDuplicate(error)) {
-        form.setError("slug", { type: "server", message: "Another category already uses this web address." });
+        form.setError("slug", { type: "server", message: "Another category already uses this link." });
       } else {
         setFormError(applyFieldErrors(form, error));
       }
@@ -141,17 +144,7 @@ export function CategoryForm({ category }: { category?: Category }) {
     <form onSubmit={submit} noValidate className="flex max-w-3xl min-w-0 flex-col gap-6">
       <Section title="Details">
         <FieldGroup className="gap-4">
-          <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-            {text("name", "Name")}
-            {text("shortName", "Short name", "Used where space is tight, such as menus.")}
-          </div>
-          {text(
-            "slug",
-            "Web address",
-            category
-              ? "The end of this category's link. Changing it breaks links people have saved."
-              : "The end of this category's link. Leave empty to make it from the name.",
-          )}
+          {text("name", "Category name")}
           <Controller
             name="description"
             control={form.control}
@@ -169,14 +162,14 @@ export function CategoryForm({ category }: { category?: Category }) {
             render={({ field }) => (
               <Field orientation="horizontal" className="items-center gap-3">
                 <Switch id={`${id}-active`} checked={field.value} onCheckedChange={field.onChange} />
-                <FieldLabel htmlFor={`${id}-active`}>Show in the shop</FieldLabel>
+                <FieldLabel htmlFor={`${id}-active`}>Show on my website</FieldLabel>
               </Field>
             )}
           />
         </FieldGroup>
       </Section>
 
-      <Section title="Picture">
+      <Section title="Photo">
         <Controller
           name="imageId"
           control={form.control}
@@ -197,7 +190,19 @@ export function CategoryForm({ category }: { category?: Category }) {
         />
       </Section>
 
-      <Section title="Size guide">
+      <MoreOptions
+        hint="Size chart, short name and link. You can leave these as they are."
+        attention={Boolean(errors.shortName || errors.slug || errors.sizeGuide)}
+      >
+        {text("shortName", "Short name", "For menus. Leave empty to use the category name.")}
+        {text(
+          "slug",
+          "Link on website",
+          category
+            ? "The end of this category's link. Changing it breaks links people have saved."
+            : "The end of this category's link. Leave empty to make it from the name.",
+        )}
+        <h3 className="text-sm font-semibold">Size chart</h3>
         <p className="-mt-2 text-sm text-muted-foreground">
           Shown on the products in this category. Leave it out if sizes do not apply.
         </p>
@@ -207,7 +212,7 @@ export function CategoryForm({ category }: { category?: Category }) {
           render={({ field }) => <SizeGuideEditor value={field.value} onChange={field.onChange} />}
         />
         <FieldError>{guideError}</FieldError>
-      </Section>
+      </MoreOptions>
 
       {formError && <FormAlert>{formError}</FormAlert>}
       <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
