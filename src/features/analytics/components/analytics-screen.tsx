@@ -70,8 +70,8 @@ function Flow({ data }: { data: Analytics }) {
     >
       <div className="flex flex-col gap-3 p-4">
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Key className={SOLID}>Came in</Key>
-          <Key className={HATCHED}>Went out</Key>
+          <Key className="!h-0 !w-5 border-t-2 border-chart-1">Came in</Key>
+          <Key className="!h-0 !w-5 border-t-2 border-dashed border-chart-3">Went out</Key>
         </p>
         <FlowChart rows={rows} />
       </div>

@@ -213,11 +213,11 @@ function Movement() {
         <div className="flex flex-col gap-3 p-4">
           <p aria-hidden className="flex gap-4 text-sm">
             <span className="flex items-center gap-1.5">
-              <span className="size-3 bg-chart-1" />
+              <span className="w-5 border-t-2 border-chart-1" />
               Came in
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="hatched size-3" />
+              <span className="w-5 border-t-2 border-dashed border-chart-3" />
               Went out
             </span>
           </p>

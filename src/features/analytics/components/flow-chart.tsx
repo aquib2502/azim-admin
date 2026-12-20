@@ -1,7 +1,6 @@
 "use client";
 
-import { useId } from "react";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { count } from "../format";
 import type { FlowRow } from "../flow";
@@ -24,18 +23,11 @@ function Readout({ active, payload }: { active?: boolean; payload?: readonly { p
   );
 }
 
-/** Two bars side by side for each day: came in is solid, went out is striped. */
+/** Came in is a solid line, went out a dashed one: the two differ by pattern, not only by shade. */
 export function FlowChart({ rows }: { rows: FlowRow[] }) {
-  const hatch = `hatch-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <ChartContainer config={config} className="aspect-auto h-60 w-full md:h-72">
-      <BarChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%" barGap={1}>
-        <defs>
-          <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="4" height="4" fill="var(--background)" />
-            <rect width="2" height="4" fill="var(--chart-1)" />
-          </pattern>
-        </defs>
+      <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
         <YAxis
@@ -46,17 +38,17 @@ export function FlowChart({ rows }: { rows: FlowRow[] }) {
           tickFormatter={(value: number) => count(value)}
         />
         <Tooltip content={<Readout />} isAnimationActive={false} />
-        <Bar dataKey="added" fill="var(--chart-1)" maxBarSize={24} isAnimationActive={false} />
-        <Bar
+        {/* Straight from day to day: a curve would dip below zero and show stock that never moved. */}
+        <Line dataKey="added" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--chart-1)" }} isAnimationActive={false} />
+        <Line
           dataKey="removed"
-         
-          fill={`url(#${hatch})`}
-          stroke="var(--chart-1)"
-          strokeWidth={1}
-          maxBarSize={24}
+          stroke="var(--chart-3)"
+          strokeWidth={2.5}
+          strokeDasharray="6 4"
+          dot={{ r: 2.5, fill: "var(--background)", strokeDasharray: "0" }}
           isAnimationActive={false}
         />
-      </BarChart>
+      </LineChart>
     </ChartContainer>
   );
 }

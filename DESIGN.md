@@ -203,7 +203,7 @@ says so in words.
 - Today answers "what do I have now": four big actions, one stock bar split by level (with every
   figure listed under it), the shelf's pieces and value, then what is running low or sold out.
 - Reports answers "what happened": three totals first (came in, went out, difference), then the
-  chart. "Came in" and "went out" are side by side, solid and `hatched`. Always a legend or a direct
+  chart. Stock over time is a line graph: "came in" solid, "went out" dashed, straight segments. Always a legend or a direct
   label, one axis, no animation, and the same figures as a table. Beyond 31 days the bars are weeks.
 - While nothing is counted, Today shows the way to start instead of zeros.
 - Filtering a list may be kept in its address (`replaceState`), so other screens can link to it.
